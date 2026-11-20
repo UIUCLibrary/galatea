@@ -111,7 +111,14 @@ def build_qml_app(
     application_builder.build()
 
 
-def handle_python_exception_gui(exc_type, exc_value, exc_traceback, app):
+def handle_python_exception_gui(
+    exc_type,
+    exc_value,
+    exc_traceback,
+    app: QtGui.QGuiApplication,
+    open_error_dialog_box_strategy=error_handling.exit_with_fatal_error,
+    exit_command=sys.exit,
+):
     """Catch unhandled Python exceptions (including those inside @Slot)."""
     if issubclass(exc_type, KeyboardInterrupt):
         sys.__excepthook__(exc_type, exc_value, exc_traceback)
@@ -119,8 +126,11 @@ def handle_python_exception_gui(exc_type, exc_value, exc_traceback, app):
 
     traceback.print_exception(exc_type, exc_value, exc_traceback)
     tb_str = "".join(traceback.format_exception(exc_value))
-    error_handling.exit_with_fatal_error(app, tb_str)
-    sys.exit(1)
+    open_error_dialog_box_strategy(
+        app, tb_str, terminate_with_failure_strategy=lambda _: None
+    )
+    app.exit(1)
+    exit_command(1)
 
 
 def main(

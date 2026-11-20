@@ -5,7 +5,7 @@ import os
 import pytest
 import importlib.resources
 import tempfile
-
+import importlib.util
 from galatea.gui.qml import process_actions, backend
 from PySide6 import QtCore
 from PySide6 import QtQml
@@ -30,10 +30,11 @@ def parse_qml_tests_response(qml_functions_results):
             output=qml_functions_results.stdout,
             stderr=qml_functions_results.stderr,
         )
-    return [
+    tests = [
         line.removesuffix("()")
         for line in qml_functions_results.stderr.splitlines()
     ]
+    return tests
 
 
 class GenerationError(Exception):
@@ -50,8 +51,9 @@ def get_test_functions(qml_file):
                         os.path.dirname(__file__),
                         "get_qml_functions.py",
                     ),
-                    qml_file,
+                    os.path.abspath(qml_file),
                 ],
+                cwd=os.path.dirname(__file__),
                 capture_output=True,
                 text=True,
                 check=True,
@@ -125,26 +127,60 @@ skip_files_list = {
 }
 
 
+def locate_qml_test_file(root_dir, pattern="tst_*.qml"):
+    qml_test_files = [
+        f for f in glob.glob(pattern, root_dir=root_dir, recursive=True)
+    ]
+    return qml_test_files
+
+
 def pytest_generate_tests(metafunc):
     if "qml_test" in metafunc.fixturenames:
-        test_location = os.path.join(os.path.dirname(__file__))
+        local_test_location = os.path.join(os.path.dirname(__file__))
         qml_test_files = [
-            f for f in glob.glob("tst_*.qml", root_dir=test_location)
+            (f, local_test_location)
+            for f in locate_qml_test_file(local_test_location, pattern="*.qml")
         ]
+        if galatea_spec := importlib.util.find_spec("galatea"):
+            search_path = os.path.dirname(galatea_spec.origin)
+            qml_test_files += [
+                (os.path.basename(f), os.path.dirname(f))
+                for f in locate_qml_test_file(
+                    search_path, pattern="**/tst_*.qml"
+                )
+            ]
+
         res = []
-        for qml_file in qml_test_files:
+        for qml_file, test_location in qml_test_files:
             if qml_file in skip_files_list:
                 continue
             try:
-                for test_name in get_test_functions(
-                    os.path.join(test_location, qml_file)
+                if test_functions := get_test_functions(
+                    os.path.join(search_path, test_location, qml_file)
                 ):
+                    for test_name in test_functions:
+                        res.append(
+                            pytest.param(
+                                (
+                                    os.path.join(
+                                        search_path, test_location, qml_file
+                                    ),
+                                    test_name,
+                                ),
+                                id=f"{qml_file}-{test_name}",
+                                marks=pytest.mark.skipif(
+                                    qml_file in skip_files_list,
+                                    reason="Skip test",
+                                ),
+                            )
+                        )
+                else:
                     res.append(
                         pytest.param(
-                            (qml_file, test_name),
-                            id=f"{qml_file}-{test_name}",
-                            marks=pytest.mark.skipif(
-                                qml_file in skip_files_list, reason="Skip test"
+                            (qml_file, None),
+                            id=f"{qml_file}",
+                            marks=pytest.mark.skip(
+                                reason=f"No tests found in {qml_file}."
                             ),
                         )
                     )

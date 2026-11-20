@@ -1,4 +1,6 @@
 import importlib.resources
+import sys
+import types
 from unittest.mock import Mock
 
 from PySide6 import QtQml, QtGui, QtQuick
@@ -61,3 +63,25 @@ def test_locate_qml_entry_point_file():
 def test_locate_qml_entry_point_file_fails_with_none():
     strategy = [Mock(return_value=None)]
     assert editor.locate_qml_entry_point_file(strategy) is None
+
+
+def test_handle_python_exception_gui():
+    app = Mock(spec_set=QtGui.QGuiApplication)
+    frame = sys._getframe()
+    traceback = types.TracebackType(
+        tb_next=None,
+        tb_frame=frame,
+        tb_lasti=frame.f_lasti,
+        tb_lineno=100,  # Custom line number
+    )
+    mock_exit = Mock()
+    open_error_dialog_box_strategy = Mock()
+    editor.handle_python_exception_gui(
+        ValueError,
+        ValueError("Test error"),
+        traceback,
+        app,
+        open_error_dialog_box_strategy=open_error_dialog_box_strategy,
+        exit_command=mock_exit,
+    )
+    mock_exit.assert_called_once_with(1)

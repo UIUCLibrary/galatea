@@ -8,15 +8,16 @@ from typing import (
     Callable,
     List,
     Set,
+    Mapping,
 )
 
 from PySide6 import QtCore
-from PySide6.QtCore import QObject, Slot
-from PySide6.QtQml import QmlElement
-from PySide6 import QtQml
+from PySide6.QtCore import QObject, Slot, Signal
+from PySide6.QtQml import QmlElement, ListProperty
 import shiboken6
 from galatea.gui.qml.models import TsvModel
 from galatea.gui.qml import process_actions
+from galatea.gui.qml.process_actions import ProcessingAction
 
 QML_IMPORT_NAME = "Galatea"
 QML_IMPORT_MAJOR_VERSION = 1
@@ -129,6 +130,8 @@ class TableModelProcessor(QObject):
         self, value: process_actions.ProcessingAction
     ) -> None:
         """Append an enabled action."""
+        if value is None:
+            raise ValueError("Cannot append None as an action")
         self._actions.add(value)
         self.enabledActionsChanged.emit()
 
@@ -142,7 +145,7 @@ class TableModelProcessor(QObject):
     def _get_actions(self):
         actions = {}
         for action in self._actions:
-            actions[action.actionName] = action
+            actions[action.get_action_name()] = action
         return actions
 
     def _get_state_name(self):
@@ -161,8 +164,8 @@ class TableModelProcessor(QObject):
     )
     state = QtCore.Property(str, _get_state_name, notify=stateChanged)
 
-    enabledActions = QtQml.ListProperty(
-        process_actions.ProcessingAction,
+    enabledActions = ListProperty(
+        ProcessingAction,
         append_enabled_action,
         count=_count_actions,
         clear=clear_actions,
@@ -205,6 +208,7 @@ class BackgroundWorker(QtCore.QRunnable):
     def run(self) -> None:
         """Run the background worker and notify success and failure."""
         try:
+            self.action.settings = self._kwargs.get("data", {})
             self.action.run()
             self._notify_success()
         except Exception as e:
@@ -307,3 +311,61 @@ class ProcessingState(AbsTableModelProcessorState):
         self, action: process_actions.ProcessingAction, data: Dict[str, Any]
     ) -> None:
         print("Already running")
+
+
+@QmlElement
+class GalateaActionsManager(QObject):
+    actionsChanged = Signal()
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._actions: Mapping[str, ProcessingAction] = {}
+
+    @Slot(str, result="QVariant")
+    def getActionByName(self, action_name):
+        return self._actions.get(action_name)
+
+    @Slot(process_actions.ProcessingAction, QObject, result="QVariantList")
+    def getActionSettings(self, action, model: TsvModel):
+        action.model = model
+        return action.get_action_settings()
+
+    def _clear_actions(self):
+        before_size = len(self._actions)
+        if before_size > 0:
+            self._actions.clear()
+            self.actionsChanged.emit()
+
+    def get_size(self):
+        return len(self._actions)
+
+    def _count_actions(self):
+        return len(self._actions)
+
+    def append_action(self, action):
+        action_name = action.get_action_name()
+        if not action_name:
+            raise ValueError("action must have a name")
+        self._actions[action_name] = action
+        action.setParent(self)
+        self.actionsChanged.emit()
+
+    def _get_actions(self):
+        return list(self._actions.values())
+
+    def _set_actions(self, actions):
+        self._actions = actions
+
+    def _at(self, index):
+        return [self._actions[action] for action in sorted(self._actions)][
+            index
+        ]
+
+    actions = ListProperty(
+        ProcessingAction,
+        append=append_action,
+        at=_at,
+        count=_count_actions,
+        clear=_clear_actions,
+        notify=actionsChanged,
+    )

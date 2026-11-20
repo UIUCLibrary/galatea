@@ -5,7 +5,7 @@ from __future__ import annotations
 import functools
 import re
 import typing
-from typing import List, Callable, Optional
+from typing import List, Callable, Optional, Sequence
 from importlib.resources import files
 from functools import reduce
 
@@ -15,7 +15,7 @@ if typing.TYPE_CHECKING:
 
 def split_and_modify(
     entry: MarcEntryDataTypes,
-    funcs: List[Callable[[MarcEntryDataTypes], MarcEntryDataTypes]],
+    funcs: Sequence[Callable[[MarcEntryDataTypes], MarcEntryDataTypes]],
     delimiter: str = "||",
 ) -> MarcEntryDataTypes:
     """Split the entry into and apply function to each element."""

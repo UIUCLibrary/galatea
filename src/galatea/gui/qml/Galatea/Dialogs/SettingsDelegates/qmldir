@@ -1,0 +1,2 @@
+module Galatea.Dialogs.SettingsDelegates
+ModelListSelection ModelListSelection.qml

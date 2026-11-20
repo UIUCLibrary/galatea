@@ -1,6 +1,6 @@
 from unittest.mock import Mock
 
-from PySide6 import QtCore
+from PySide6 import QtCore, QtQml
 
 import pytest
 
@@ -93,3 +93,22 @@ class TestTableModelProcessor:
         table_processor.append_enabled_action(action)
         with pytest.raises(ValueError):
             table_processor.start_action(action, {})
+
+
+class TestGalateaActionsManager:
+    def test_append_action(self, qtbot):
+        manager = process.GalateaActionsManager()
+        assert manager.get_size() == 0
+        manager.append_action(process_actions.CleanAction())
+        assert manager.get_size() == 1
+
+    def test_clear_action(self, qtbot):
+        manager = process.GalateaActionsManager()
+        assert manager.get_size() == 0
+        list_ref = QtQml.QQmlListReference(manager, "actions")
+        manager.append_action(process_actions.CleanAction())
+        assert manager.get_size() == 1
+        #
+        assert list_ref.canClear()
+        list_ref.clear()
+        assert manager.get_size() == 0

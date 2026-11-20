@@ -4,7 +4,7 @@ import importlib.resources
 from galatea.gui.qml import backend, process_actions
 
 import pytest
-from PySide6 import QtCore, QtQml
+from PySide6 import QtCore, QtQml, QtTest
 
 QML_IMPORT_NAME = "Galatea"
 QML_IMPORT_MAJOR_VERSION = 0
@@ -66,7 +66,25 @@ class TestApp:
         with qtbot.wait_signal(model_processor.finished):
             model_processor.processData({"action": action})
 
-    def test_clean(self, qtbot, tmp_path):
+    @pytest.fixture
+    def main_window(self, qtbot):
+        window = self.engine.rootObjects()[0]
+        yield window
+        report_dialog_window = QtQml.QQmlProperty.read(window, "notification")
+        assert report_dialog_window
+        if QtQml.QQmlProperty.read(report_dialog_window, "visible"):
+            button_box = report_dialog_window.findChild(
+                QtCore.QObject, "buttonBox"
+            )
+            assert button_box
+            with qtbot.wait_signal(report_dialog_window.visibleChanged):
+                report_dialog_window.close()
+            assert (
+                QtQml.QQmlProperty.read(report_dialog_window, "visible")
+                is False
+            )
+
+    def test_clean(self, qtbot, tmp_path, main_window):
         sub_dir = tmp_path / "sub"
         sub_dir.mkdir()
         out_file = sub_dir / "outfile.tsv"
@@ -84,20 +102,85 @@ class TestApp:
             rows = list(reader)
         assert rows[0]["Genre"] == "Maps.||Maps.||Maps.||Fire insurance maps."
 
-        window = self.engine.rootObjects()[0]
-        main_screen = window.findChild(QtCore.QObject, "mainScreen")
+        main_screen = main_window.findChild(QtCore.QObject, "mainScreen")
         assert main_screen
 
         main_screen.openFile.emit(QtCore.QUrl.fromLocalFile(str(test_file)))
 
         toolbar = QtQml.QQmlProperty.read(main_screen, "tools")
         assert toolbar
-        modelProcessor = QtQml.QQmlProperty.read(window, "modelProcessor")
+        modelProcessor = QtQml.QQmlProperty.read(main_window, "modelProcessor")
         assert modelProcessor
-        with qtbot.wait_signal(modelProcessor.finished):
+
+        process_configure_dialog_window = main_window.findChild(
+            QtCore.QObject, "processConfigureDialogBox"
+        )
+        assert process_configure_dialog_window
+
+        with qtbot.wait_signal(process_configure_dialog_window.visibleChanged):
             clean_button = QtQml.QQmlProperty.read(toolbar, "cleanButton")
             assert clean_button
             clean_button.click()
+        repeater = process_configure_dialog_window.findChild(
+            QtCore.QObject, "repeater"
+        )
+        assert repeater
+
+        repeater = process_configure_dialog_window.findChild(
+            QtCore.QObject, "repeater"
+        )
+        assert repeater.objectName() == "repeater"
+        item = QtCore.QMetaObject.invokeMethod(
+            repeater,
+            "itemAt",
+            QtCore.Qt.DirectConnection,
+            QtCore.Q_RETURN_ARG("QQuickItem*"),
+            QtCore.Q_ARG(int, 0),
+        )
+        assert item.objectName() == "Fields"
+        selection_delegate = item.findChild(
+            QtCore.QObject, "modelListSelection"
+        )
+        assert selection_delegate
+        view = QtQml.QQmlProperty.read(selection_delegate, "view")
+        assert view
+        view.forceActiveFocus()
+        contextMenu = QtQml.QQmlProperty.read(
+            selection_delegate, "contextMenu"
+        )
+        assert contextMenu
+        QtTest.QTest.qWaitForWindowExposed(process_configure_dialog_window)
+        with qtbot.wait_signal(contextMenu.visibleChanged):
+            assert view.objectName() == "listView"
+            pos = view.mapToScene(view.boundingRect().center()).toPoint()
+            assert process_configure_dialog_window.isWindowType()
+            QtTest.QTest.mouseClick(
+                process_configure_dialog_window,
+                QtCore.Qt.MouseButton.RightButton,
+                QtCore.Qt.KeyboardModifier.NoModifier,
+                pos,
+            )
+        select_all_times = contextMenu.findChild(
+            QtCore.QObject, "selectAllMenuItem"
+        )
+        assert select_all_times
+
+        QtTest.QTest.mouseClick(
+            process_configure_dialog_window,
+            QtCore.Qt.MouseButton.LeftButton,
+            QtCore.Qt.KeyboardModifier.NoModifier,
+            select_all_times.mapToScene(
+                select_all_times.boundingRect().center()
+            ).toPoint(),
+        )
+
+        button_box = process_configure_dialog_window.findChild(
+            QtCore.QObject, "buttonBox"
+        )
+        assert button_box
+        with qtbot.wait_signal(modelProcessor.finished):
+            button_box.accepted.emit()
+
         main_screen.saveFileAs.emit(QtCore.QUrl.fromLocalFile(str(out_file)))
         assert out_file.exists()
         with open(str(out_file), mode="r", encoding="utf-8") as file:

@@ -4,12 +4,23 @@ import abc
 import functools
 import logging
 from collections import defaultdict
-from typing import Dict, Iterable, List, Tuple, cast, Mapping
+from typing import (
+    Dict,
+    Iterable,
+    List,
+    Tuple,
+    cast,
+    Mapping,
+    TypedDict,
+    NotRequired,
+    TypeAlias,
+)
 
 import shiboken6
 from PySide6 import QtCore
 from PySide6.QtCore import QObject, Slot
 from PySide6.QtQml import QmlElement, QJSValue
+import warnings
 
 from galatea import clean_tsv, modifiers
 from galatea.gui.qml.error_handling import ProcessingActionError
@@ -21,6 +32,16 @@ QML_IMPORT_MINOR_VERSION = 0
 
 __all__ = ["CleanAction", "JSProcessAction"]
 
+SettingType: TypeAlias = str | bool | List[str | Dict[str, str | int]]
+
+
+class ActionSettingsSerialized(TypedDict):
+    label: str
+    value: SettingType
+    possibleValues: NotRequired[list[Dict[str, str | int]]]
+    variableName: str
+    delegate: str
+
 
 @QmlElement
 class ProcessingAction(QObject):
@@ -29,6 +50,7 @@ class ProcessingAction(QObject):
     reportGenerated = QtCore.Signal(str)
     progressChanged = QtCore.Signal(float)
     actionLogged = QtCore.Signal(str, int)
+    actionSettingsChanged = QtCore.Signal()
 
     def log_action(self, action_name: str, level: int = logging.INFO) -> None:
         self.actionLogged.emit(action_name, level)
@@ -42,31 +64,40 @@ class ProcessingAction(QObject):
         self._model: TsvModel = TsvModel()
         self._action_name: str | None = None
         self._report = ""
+        self.settings: Dict[str, SettingType] = {}
 
     def _get_model(self) -> TsvModel | None:
         return self._model
 
     def set_model(self, model: TsvModel) -> None:
         self._model = model
+        self.actionSettingsChanged.emit()
 
     def _set_action_name(self, name: str) -> None:
         self._action_name = name
 
-    def get_action_name(self):
-        return self._action_name
+    def get_action_name(self) -> str:
+        return self._action_name or ""
 
-    def run(self):
+    def run(self) -> None:
         if shiboken6.isValid(self):
             self.process_data()
         else:
             raise RuntimeError("ProcessingAction was already deleted")
 
-    def get_report(self):
+    def get_report(self) -> str:
         return self._report
 
     @abc.abstractmethod
     def process_data(self) -> None:
         """Process model data."""
+
+    @QtCore.Property(cast(type, "QVariantList"), notify=actionSettingsChanged)
+    def actionSettings(self) -> List[ActionSettingsSerialized]:
+        return self.get_action_settings()
+
+    def get_action_settings(self) -> List[ActionSettingsSerialized]:
+        return []
 
     model = QtCore.Property(
         TsvModel, _get_model, set_model, notify=modelChanged
@@ -88,27 +119,45 @@ def use_header_data_to_get_headers(model: TsvModel) -> List[str]:
     ]
 
 
-def get_row_modifier(action: ProcessingAction) -> clean_tsv.RowTransformer:
+def get_row_modifier(
+    action: ProcessingAction, **settings
+) -> clean_tsv.RowTransformer:
+    characters_to_remove = settings.get("charactersToRemove", "")
     transformer = clean_tsv.RowTransformer()
-    column_names = []
-    for col_index, header_value in enumerate(
-        CleanAction.get_tsv_headers_strategy(cast(TsvModel, action.model))
-    ):
-        column_names.append(header_value)
+    if "fields" not in settings:
+        warnings.warn("No fields specified for clean action", UserWarning)
+    column_names = [field["name"] for field in settings.get("fields", [])]
+    functions = []
 
+    if settings.get("removeDoubleDashPostfix", False):
+        functions.append(modifiers.remove_double_dash_postfix)
+
+    if settings.get("removeTrailingPeriods", False):
+        functions.append(modifiers.remove_trailing_periods)
+
+    if settings.get("addCommaAfterSpace", False):
+        functions.append(modifiers.add_comma_after_space)
+
+    for character in characters_to_remove:
+        functions.append(
+            functools.partial(modifiers.remove_character, character=character)
+        )
+    if settings.get("removeTrailingPunctuation", False):
+        functions.append(modifiers.remove_trailing_punctuation)
     transformer.add_transformation(
         condition=lambda k, v: k in column_names,
         transformation=lambda entry: modifiers.split_and_modify(
             entry,
-            funcs=[
-                functools.partial(modifiers.remove_character, character="?"),
-                functools.partial(modifiers.remove_character, character="["),
-                functools.partial(modifiers.remove_character, character="]"),
-                modifiers.remove_trailing_punctuation,
-            ],
+            funcs=functions,
         ),
     )
-    transformer.add_transformation(modifiers.remove_duplicates)
+
+    if settings.get("removeDupValues", False):
+        transformer.add_transformation(
+            condition=lambda k, v: k in column_names,
+            transformation=modifiers.remove_duplicates,
+        )
+
     return transformer
 
 
@@ -134,11 +183,75 @@ def report_columns_update_in_each_row(
 class CleanAction(ProcessingAction):
     """Clean action for processing TSV data."""
 
+    def __init__(self, *args, **kwargs) -> None:
+        """Initialize actions with default settings."""
+        super().__init__(*args, **kwargs)
+        self.settings = {"fields": []}
+
     get_tsv_headers_strategy = use_header_data_to_get_headers
     get_row_modifier_strategy = get_row_modifier
     report_strategy = report_columns_update_in_each_row
 
     actionNameChanged = QtCore.Signal()
+    action_config_list: List[ActionSettingsSerialized] = [
+        {
+            "label": "Characters to remove",
+            "value": "?[]",
+            "variableName": "charactersToRemove",
+            "delegate": "textEditDelegate",
+        },
+        {
+            "label": "Remove double dash postfix",
+            "value": True,
+            "variableName": "removeDoubleDashPostfix",
+            "delegate": "booleanDelegate",
+        },
+        {
+            "label": "Remove trailing periods",
+            "value": True,
+            "variableName": "removeTrailingPeriods",
+            "delegate": "booleanDelegate",
+        },
+        {
+            "label": "Add comma after space",
+            "value": True,
+            "variableName": "addCommaAfterSpace",
+            "delegate": "booleanDelegate",
+        },
+        {
+            "label": "Remove trailing punctuation",
+            "value": True,
+            "variableName": "removeTrailingPunctuation",
+            "delegate": "booleanDelegate",
+        },
+        {
+            "label": "Remove duplicate values",
+            "value": True,
+            "variableName": "removeDupValues",
+            "delegate": "booleanDelegate",
+        },
+    ]
+
+    def get_action_settings(self) -> List[ActionSettingsSerialized]:
+        """Get the settings for this action."""
+        starting: List[ActionSettingsSerialized] = [
+            {
+                "label": "Fields",
+                "value": [],
+                "possibleValues": [
+                    {"value": field_name, "index": i}
+                    for i, field_name in enumerate(
+                        CleanAction.get_tsv_headers_strategy(
+                            cast(TsvModel, self.model)
+                        )
+                    )
+                ],
+                "variableName": "fields",
+                "delegate": "stringListSelect",
+            },
+        ]
+        starting += CleanAction.action_config_list
+        return starting
 
     def get_action_name(self) -> str:
         """Get the action name which is clean."""
@@ -168,7 +281,7 @@ class CleanAction(ProcessingAction):
         modifier: clean_tsv.RowTransformer,
     ):
         """Modify and iterate over data for given action."""
-        result = modifier.transform(row_data)
+        result = modifier.transform(cast(Dict[str, str | None], row_data))
         for k, updated_value in result.items():
             if result[k] == row_data[k]:
                 continue
@@ -193,14 +306,14 @@ class CleanAction(ProcessingAction):
         model = cast(TsvModel, self.model)
         total_rows = model.rowCount()
         rows_affected: Dict[int, List[str]] = defaultdict(list)
-
+        modifier = self.get_row_modifier_strategy(**self.settings)
         headings = self.get_affected_columns()
         for row, row_data in self.iter_row(model):
             for index, updated_value in self.iter_new_row_data(
                 model,
                 row,
                 row_data,
-                modifier=self.get_row_modifier_strategy(),
+                modifier=modifier,
             ):
                 model.setData(index, str(updated_value))
                 heading = headings[index.column()]
