@@ -189,13 +189,11 @@ ApplicationWindow {
 
         )
     }
+    GalateaActionsManager{
+        id: galateActionManager
+    }
     Component.onCompleted: {
-        mainScreen.processConfigure.settingsModel.append({"label": "Characters to remove",        "value": "?[]", "variableName": "charactersToRemove",           "delegate": "textEditDelegate"    })
-        mainScreen.processConfigure.settingsModel.append({"label": "Remove double dash postfix",  "value": true,  "variableName": "removeDoubleDashPostfix",      "delegate": "booleanDelegate"     })
-        mainScreen.processConfigure.settingsModel.append({"label": "Remove trailing periods",     "value": true,  "variableName": "removeTrailingPeriods",        "delegate": "booleanDelegate"     })
-        mainScreen.processConfigure.settingsModel.append({"label": "Add comma after space",       "value": true,  "variableName": "addCommaAfterSpace",           "delegate": "booleanDelegate"     })
-        mainScreen.processConfigure.settingsModel.append({"label": "Remove trailing punctuation", "value": true,  "variableName": "removeTrailingPunctuation",    "delegate": "booleanDelegate"     })
-        mainScreen.processConfigure.settingsModel.append({"label": "Remove duplicate values",     "value": true,  "variableName": "removeDupValues",              "delegate": "booleanDelegate"     })
+        Script.loadCleanSettings(modelProcessor, galateActionManager, mainScreen.processConfigure.settings)
     }
     Connections {
         target: backend

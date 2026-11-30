@@ -4,7 +4,7 @@ import abc
 import functools
 import logging
 from collections import defaultdict
-from typing import Dict, Iterable, List, Tuple, cast, Mapping
+from typing import Dict, Iterable, List, Tuple, cast, Mapping, TypedDict
 
 import shiboken6
 from PySide6 import QtCore
@@ -20,6 +20,13 @@ QML_IMPORT_MAJOR_VERSION = 1
 QML_IMPORT_MINOR_VERSION = 0
 
 __all__ = ["CleanAction", "JSProcessAction"]
+
+
+class ActionSettingsSerialized(TypedDict):
+    label: str
+    value: str | bool
+    variableName: str
+    delegate: str
 
 
 @QmlElement
@@ -53,21 +60,28 @@ class ProcessingAction(QObject):
     def _set_action_name(self, name: str) -> None:
         self._action_name = name
 
-    def get_action_name(self):
-        return self._action_name
+    def get_action_name(self) -> str:
+        return self._action_name or ""
 
-    def run(self):
+    def run(self) -> None:
         if shiboken6.isValid(self):
             self.process_data()
         else:
             raise RuntimeError("ProcessingAction was already deleted")
 
-    def get_report(self):
+    def get_report(self) -> str:
         return self._report
 
     @abc.abstractmethod
     def process_data(self) -> None:
         """Process model data."""
+
+    @QtCore.Property("QVariantList", final=True)
+    def actionSettings(self) -> List[ActionSettingsSerialized]:
+        return self.get_action_settings()
+
+    def get_action_settings(self) -> List[ActionSettingsSerialized]:
+        return []
 
     model = QtCore.Property(
         TsvModel, _get_model, set_model, notify=modelChanged
@@ -157,6 +171,48 @@ class CleanAction(ProcessingAction):
     report_strategy = report_columns_update_in_each_row
 
     actionNameChanged = QtCore.Signal()
+    action_config_list: List[ActionSettingsSerialized] = [
+        {
+            "label": "Characters to remove",
+            "value": "?[]",
+            "variableName": "charactersToRemove",
+            "delegate": "textEditDelegate",
+        },
+        {
+            "label": "Remove double dash postfix",
+            "value": True,
+            "variableName": "removeDoubleDashPostfix",
+            "delegate": "booleanDelegate",
+        },
+        {
+            "label": "Remove trailing periods",
+            "value": True,
+            "variableName": "removeTrailingPeriods",
+            "delegate": "booleanDelegate",
+        },
+        {
+            "label": "Add comma after space",
+            "value": True,
+            "variableName": "addCommaAfterSpace",
+            "delegate": "booleanDelegate",
+        },
+        {
+            "label": "Remove trailing punctuation",
+            "value": True,
+            "variableName": "removeTrailingPunctuation",
+            "delegate": "booleanDelegate",
+        },
+        {
+            "label": "Remove duplicate values",
+            "value": True,
+            "variableName": "removeDupValues",
+            "delegate": "booleanDelegate",
+        },
+    ]
+
+    def get_action_settings(self) -> List[ActionSettingsSerialized]:
+        """Get the settings for this action."""
+        return CleanAction.action_config_list
 
     def get_action_name(self) -> str:
         """Get the action name which is clean."""
@@ -212,7 +268,6 @@ class CleanAction(ProcessingAction):
         total_rows = model.rowCount()
         rows_affected: Dict[int, List[str]] = defaultdict(list)
         modifier = self.get_row_modifier_strategy(**self.settings)
-        # modifier = self.get_row_modifier_strategy()
         headings = self.get_affected_columns()
         for row, row_data in self.iter_row(model):
             for index, updated_value in self.iter_new_row_data(
@@ -220,7 +275,6 @@ class CleanAction(ProcessingAction):
                 row,
                 row_data,
                 modifier=modifier,
-                # modifier=self.get_row_modifier_strategy(),
             ):
                 model.setData(index, str(updated_value))
                 heading = headings[index.column()]

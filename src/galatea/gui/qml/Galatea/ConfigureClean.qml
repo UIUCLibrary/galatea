@@ -1,20 +1,34 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "SettingsDelegates"
 
 Window{
     id: root
-    width: 640
-    height: 480
+    width: 400
+    height: 400
     visible: true
     signal accepted(var data)
     signal rejected()
+    flags: Qt.Dialog | Qt.FramelessWindowHint
     property int labelMargin: 100
     property alias settingsModel: inputModel
-    color: palette.window
+    property var settings: []
+    color: palette.active.window
+
     onRejected: ()=>{
         close()
     }
+
+    onVisibleChanged: {
+        settingsModel.clear()
+        for(const setting of settings){
+            settingsModel.append(setting)
+        }
+    }
+
+
     function gatherAndSend(){
         let result = {}
         for(let i = 0; i < inputModel.count; i++){
@@ -33,32 +47,21 @@ Window{
         id: inputModel
         dynamicRoles: true
     }
-    Component {
-        id: textEditDelegate
-        TextField {
-            text: startingValue ? startingValue : ""
-            Layout.fillWidth: true
-            onTextEdited: {
-                sourceModel.setProperty(itemIndex, "value", text)
-            }
-        }
+
+    Shortcut {
+        sequences: [StandardKey.Cancel] // Maps to Escape on Windows/Linux, Esc/Cmd+. on macOS
+        onActivated: root.rejected()
     }
-    Component {
-        id: booleanDelegate
-        CheckBox {
-            text: label
-            checked: startingValue ? startingValue : false
-            Layout.fillWidth: true
-            onToggled: {
-                sourceModel.setProperty(itemIndex, "value", checked)
-            }
-        }
+    Shortcut {
+        sequences: ["Return", "Enter"] // Covers main Return and numpad Enter
+        onActivated: root.gatherAndSend()
     }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 10
         Rectangle{
-            color: palette.base
+            color: root.palette.base
             Layout.fillWidth: true
             Layout.fillHeight: true
             ScrollView {
@@ -79,33 +82,34 @@ Window{
                         id: repeater
                         model: inputModel
                         delegate: Item{
+                            id: configDeletate
+                            required property string label
+                            required property var model
+                            required property var index
+                            required property var value
                             Layout.fillWidth: true
                             height: editedElement.implicitHeight
                             RowLayout {
                                 anchors.fill: parent
                                 spacing: 35
                                 Label {
-                                    text: model.delegate === "booleanDelegate" ? "" : model.label
-                                    Layout.preferredWidth: labelMargin
+                                    text: configDeletate.model.delegate === "booleanDelegate" ? "" : configDeletate.label
+                                    Layout.preferredWidth: root.labelMargin
                                 }
                                 Loader{
                                     id: editedElement
-                                    property var label: model.label
-                                    property var startingValue: model.value
-                                    property var sourceModel: repeater.model
-                                    property var itemIndex: index
-                                    sourceComponent: {
-                                        switch(model.delegate){
-                                            case "textEditDelegate":
-                                                return textEditDelegate
-                                            case "booleanDelegate":
-                                                return booleanDelegate
-                                            default:
-                                                console.error('invalid delegate type: "' + model.delegate + '"')
-                                                return textEditDelegate
-                                        }
+                                    source: DelegateFunctions.getDelegateFileByName(configDeletate.model.delegate)
+                                    onLoaded: {
+                                        item.label = configDeletate.label
+                                        item.value = configDeletate.value
                                     }
                                     Layout.fillWidth: true
+                                }
+                                Connections {
+                                    target: editedElement.item
+                                    function onValueChanged(){
+                                        DelegateFunctions.updateModelValue(configDeletate.model, editedElement.item)
+                                    }
                                 }
                             }
                         }
@@ -118,7 +122,6 @@ Window{
             standardButtons: DialogButtonBox.Ok | DialogButtonBox.Cancel
             Layout.fillWidth: true
             onAccepted: root.gatherAndSend()
-            // onAccepted: root.accepted()
             onRejected: root.rejected()
         }
     }

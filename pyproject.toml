@@ -178,6 +178,11 @@ files = [
     'src/galatea/gui/qml/Galatea/MetadataEditorContextMenu.qml',
     'src/galatea/gui/qml/Galatea/MetadataEditorScreen.qml',
     'src/galatea/gui/qml/Galatea/MetadataEditorScreenForm.ui.qml',
+    'src/galatea/gui/qml/Galatea/ConfigureClean.qml',
     'src/galatea/gui/qml/Galatea/ReportResultsDialog.qml',
     'src/galatea/gui/qml/Galatea/StatusBar.qml',
+    'src/galatea/gui/qml/Galatea/SettingsDelegates/BooleanDelegate.qml',
+    'src/galatea/gui/qml/Galatea/SettingsDelegates/delegatefuncs.js',
+    'src/galatea/gui/qml/Galatea/SettingsDelegates/qmldir',
+    'src/galatea/gui/qml/Galatea/SettingsDelegates/TextEditDelegate.qml',
 ]

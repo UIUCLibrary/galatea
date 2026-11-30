@@ -308,3 +308,10 @@ class ProcessingState(AbsTableModelProcessorState):
         self, action: process_actions.ProcessingAction, data: Dict[str, Any]
     ) -> None:
         print("Already running")
+
+
+@QmlElement
+class GalateaActionsManager(QObject):
+    @Slot(process_actions.ProcessingAction, result="QVariantList")
+    def getSettings(self, action):
+        return action.actionSettings

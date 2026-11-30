@@ -77,3 +77,22 @@ function logAction(message, level, reportingLevel=INFO_LEVEL){
     const logFunc = getConsoleLoggingFunction(level, reportingLevel)
     logFunc( message)
 }
+
+function loadCleanSettings(modelProcessor, actionManager, settingModel){
+    const action = modelProcessor.actions['clean']
+        if (!action){
+            console.error("unable to load clean")
+            return
+        }
+        const settings = actionManager.getSettings(action)
+        for(const setting of settings){
+            settingModel.push(
+                {
+                    "label": setting.label,
+                    "value": setting.value,
+                    "variableName": setting.variableName,
+                    "delegate": setting.delegate,
+                }
+            )
+        }
+}

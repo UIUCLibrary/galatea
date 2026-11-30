@@ -1,0 +1,4 @@
+module Galatea.SettingsDelegates
+BooleanDelegate BooleanDelegate.qml
+TextEditDelegate TextEditDelegate.qml
+DelegateFunctions delegatefuncs.js
