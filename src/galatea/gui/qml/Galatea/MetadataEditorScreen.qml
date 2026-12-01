@@ -1,22 +1,36 @@
 import QtQuick
 import QtQuick.Dialogs
+import "./Dialogs"
 
 MetadataEditorScreenForm {
     id: form
-    signal saveFileAs(url fileName)
-    signal openFile(url fileName)
-    signal processData(var processRequest)
+
     property url fileName: ""
     property variant dialect: null
     property alias tools: form.toolBar
     property alias processConfigure: processConfigure
 
-    toolBar{
-        // processButton is not visible until process commands has more than just clean
-        processButton.visible: false
-        cleanButton.enabled: form.state !== "empty"
-        saveButton.enabled: form.state === "modified"
+    signal saveFileAs(url fileName)
+    signal openFile(url fileName)
+    signal processData(var processRequest)
+
+    function handleSaveRequest() {
+        if (form.fileName === "") {
+            form.saveAs();
+        } else {
+            console.log(form.fileName);
+            console.log("Saving existing file |" + form.fileName + "|");
+            form.saveFileAs(form.fileName);
+        }
     }
+    function saveAs() {
+        if (form.state === "empty") {
+            console.log("Can not save an empty table");
+        } else {
+            saveFileDialog.open();
+        }
+    }
+
     states: [
         State {
             name: "empty"
@@ -32,85 +46,72 @@ MetadataEditorScreenForm {
             name: "modified"
         }
     ]
-    function handleSaveRequest(){
-        if (form.fileName === "") {
-            form.saveAs()
-        } else {
-            console.log(form.fileName)
-            console.log("Saving existing file |" + form.fileName + "|")
-            form.saveFileAs(form.fileName)
-        }
-    }
 
-    function saveAs(){
-        if (form.state === "empty"){
-            console.log("Can not save an empty table")
-        } else {
-            saveFileDialog.open()
-        }
+    toolBar {
+        // processButton is not visible until process commands has more than just clean
+        processButton.visible: false
+        cleanButton.enabled: form.state !== "empty"
+        saveButton.enabled: form.state === "modified"
     }
-    FileDialog{
+    FileDialog {
         id: openFileDialog
+
         title: "Please choose a tsv metadata file"
-        nameFilters: [ "Tab-Separated Value files files (*.tsv)", "All files (*)" ]
+        nameFilters: ["Tab-Separated Value files files (*.tsv)", "All files (*)"]
+
         onAccepted: {
-            form.fileName = openFileDialog.selectedFile
+            form.fileName = openFileDialog.selectedFile;
         }
     }
-    FileDialog{
+    FileDialog {
         id: saveFileDialog
+
         title: "Please choose a tsv metadata file"
         fileMode: FileDialog.SaveFile
-        nameFilters: [ "Tab-Separated Value files files (*.tsv)", "All files (*)" ]
+        nameFilters: ["Tab-Separated Value files files (*.tsv)", "All files (*)"]
+
         onAccepted: {
             form.saveFileAs(saveFileDialog.selectedFile);
         }
     }
-    // ProcessDialog{
-    //     id: processDialogBox
-    //     onProcessRequested: (data) =>{
-    //         // form.processData(data)
-    //     }
-    // }
-    ConfigureClean{
+    ConfigureClean {
         id: processConfigure
+
         objectName: "processConfigure"
-        onAccepted: (data) => {
-            form.processData(data)
-        }
         visible: false
+
+        onAccepted: data => {
+            form.processData(data);
+        }
     }
     Connections {
-        target: form.toolBar
         function onFileSaveRequested() {
-            form.saveFileRequested()
+            form.saveFileRequested();
         }
-        function onCleanRequested(){
-            processConfigure.show()
+        function onCleanRequested() {
+            processConfigure.show();
         }
+
+        target: form.toolBar
     }
     Connections {
-        target: form
         function onSaveFileRequested() {
-            form.handleSaveRequest()
+            form.handleSaveRequest();
         }
         function onFileNameChanged() {
-            form.openFile(form.fileName)
+            form.openFile(form.fileName);
         }
         function onOpenFileRequested() {
-            openFileDialog.open()
+            openFileDialog.open();
         }
-    }
 
+        target: form
+    }
     Connections {
-        target: form.toolBar
-        function onProcessRequested(){
-            // processConfigure.open()
-            // processDialogBox.open()
-        }
         function onFileOpenRequested() {
-            form.openFileRequested()
+            form.openFileRequested();
         }
-    }
 
+        target: form.toolBar
+    }
 }
