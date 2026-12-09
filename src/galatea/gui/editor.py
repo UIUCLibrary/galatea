@@ -7,6 +7,7 @@ import logging
 import os.path
 import pathlib
 import sys
+import traceback
 from importlib.metadata import version, PackageNotFoundError
 from typing import Optional, List, Callable
 
@@ -110,6 +111,28 @@ def build_qml_app(
     application_builder.build()
 
 
+def handle_python_exception_gui(
+    exc_type,
+    exc_value,
+    exc_traceback,
+    app: QtGui.QGuiApplication,
+    open_error_dialog_box_strategy=error_handling.exit_with_fatal_error,
+    exit_command=sys.exit,
+):
+    """Catch unhandled Python exceptions (including those inside @Slot)."""
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc_value, exc_traceback)
+        return
+
+    traceback.print_exception(exc_type, exc_value, exc_traceback)
+    tb_str = "".join(traceback.format_exception(exc_value))
+    open_error_dialog_box_strategy(
+        app, tb_str, terminate_with_failure_strategy=lambda _: None
+    )
+    app.exit(1)
+    exit_command(1)
+
+
 def main(
     argv: Optional[List[str]] = None,
     app=None,
@@ -129,6 +152,7 @@ def main(
         print(e)
         print("Compiled Qt Version: Unknown")
     app = app or QtGui.QGuiApplication()
+    sys.excepthook = functools.partial(handle_python_exception_gui, app=app)
     try:
         build_app_strategy(app, args)
     except FileNotFoundError as e:

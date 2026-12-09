@@ -1,3 +1,4 @@
 # MANIFEST.in
-include README.md pylock.gui.toml pylock.toml src/galatea/gui/qml/Galatea/qmldir src/galatea/gui/qml/Galatea/*.qml src/galatea/gui/qml/Galatea/*.js src/galatea/gui/qml/app.js src/galatea/gui/qml/main.qml
+include README.md pylock.gui.toml pylock.toml
 include tests/qml/*.qml
+recursive-include src/galatea/gui/qml *.qml *.js qmldir

@@ -38,7 +38,8 @@ class TestJSProcessAction:
 class TestCleanAction:
     def test_success(self, qtbot, model):
         process = process_actions.CleanAction()
-        # process.process_data = Mock()
+        process.settings["removeTrailingPeriods"] = True
+        process.settings["fields"] = [{"name": "first"}]
         process.model = model
         with qtbot.waitSignal(model.dataChanged) as blocker:
             process.run()

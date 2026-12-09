@@ -100,12 +100,18 @@ package-dir = {"galatea" = "src/galatea"}
     "py.typed"
 ]
 "galatea.gui" = [
-    "qml/Galatea/*.qml",
-    "qml/Galatea/*.js",
+    "qml/Galatea/**/*.qml",
+    "qml/Galatea/**/*.js",
+    "qml/Galatea/**/qmldir",
     "qml/main.qml",
     "qml/app.js",
 ]
 "*" = ["pylock.toml", "pylock.gui.toml"]
+#
+[tool.setuptools.exclude-package-data]
+"galatea.gui" = [
+    '**/tst_*.qml',
+]
 
 [tool.commitizen]
 name = "cz_conventional_commits"
@@ -169,15 +175,19 @@ files = [
     'src/galatea/gui/qml/process.py',
     'src/galatea/gui/qml/process_actions.py',
     'src/galatea/gui/qml/__init__.py',
-    'src/galatea/gui/qml/Galatea/qmldir',
     "src/galatea/gui/qml/main.qml",
+    'src/galatea/gui/qml/Galatea/qmldir',
     'src/galatea/gui/qml/Galatea/AppMenuBar.qml',
     'src/galatea/gui/qml/Galatea/CellDelegate.qml',
     'src/galatea/gui/qml/Galatea/HeaderDelegate.qml',
+    'src/galatea/gui/qml/Galatea/StatusBar.qml',
     'src/galatea/gui/qml/Galatea/MetadataEditor.qml',
     'src/galatea/gui/qml/Galatea/MetadataEditorContextMenu.qml',
     'src/galatea/gui/qml/Galatea/MetadataEditorScreen.qml',
     'src/galatea/gui/qml/Galatea/MetadataEditorScreenForm.ui.qml',
-    'src/galatea/gui/qml/Galatea/ReportResultsDialog.qml',
-    'src/galatea/gui/qml/Galatea/StatusBar.qml',
+    'src/galatea/gui/qml/Galatea/Dialogs/qmldir',
+    'src/galatea/gui/qml/Galatea/Dialogs/ConfigureClean.qml',
+    'src/galatea/gui/qml/Galatea/Dialogs/ReportResultsDialog.qml',
+    'src/galatea/gui/qml/Galatea/Dialogs/SettingsDelegates/delegatefuncs.js',
+    'src/galatea/gui/qml/Galatea/Dialogs/SettingsDelegates/qmldir',
 ]
