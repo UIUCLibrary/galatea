@@ -629,11 +629,12 @@ def call(){
                                             stage('MyPy'){
                                                 steps{
                                                     catchError(buildResult: 'SUCCESS', message: 'MyPy found issues', stageResult: 'UNSTABLE') {
-                                                        tee('logs/mypy.log'){
-                                                            sh(label: 'Running MyPy',
-                                                               script: 'uv run mypy -p galatea --html-report reports/mypy/html --cobertura-xml-report reports/mypy/coverage --txt-report=reports/mypy/txt'
-                                                            )
-                                                        }
+                                                        sh(label: 'Running MyPy',
+                                                           script: '''set -o pipefail
+                                                                      mkdir -p logs
+                                                                      uv run mypy -p galatea --html-report reports/mypy/html --cobertura-xml-report reports/mypy/coverage --txt-report=reports/mypy/txt | tee logs/mypy.log
+                                                                      '''
+                                                        )
                                                     }
                                                 }
                                                 post {
