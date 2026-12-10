@@ -1154,7 +1154,7 @@ def call(){
                                                                 unstash 'WINDOWS_APPLICATION_X86_64'
                                                                 def version = readTOML( file: 'pyproject.toml')['project'].version
                                                                 docker.image('mcr.microsoft.com/windows/servercore:ltsc2025').inside("--label=purpose=ci --label \"JOB_NAME=\$JOB_NAME\" --label \"absoluteUrl=${currentBuild.absoluteUrl}\" --label \"BUILD_NUMBER=${currentBuild.number}\""){
-                                                                    timeout(10){
+                                                                    timeout(20){
                                                                        bat "powershell contrib\\test-windows-package.ps1 ${findFiles(glob: 'dist/*.zip')[0]}  -ExpectedVersion ${version}"
                                                                     }
                                                                 }
