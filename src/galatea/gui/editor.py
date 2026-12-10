@@ -127,7 +127,7 @@ def handle_python_exception_gui(
     traceback.print_exception(exc_type, exc_value, exc_traceback)
     tb_str = "".join(traceback.format_exception(exc_value))
     open_error_dialog_box_strategy(
-        app, tb_str, terminate_with_failure_strategy=lambda _: None
+        app, tb_str, terminate_with_failure_strategy=lambda: None
     )
     app.exit(1)
     exit_command(1)
