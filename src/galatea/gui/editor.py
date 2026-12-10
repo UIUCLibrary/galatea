@@ -151,7 +151,7 @@ def main(
     except PackageNotFoundError as e:
         print(e)
         print("Compiled Qt Version: Unknown")
-    app = app or QtGui.QGuiApplication()
+    app = app or QtGui.QGuiApplication(["Galatea"])
     sys.excepthook = functools.partial(handle_python_exception_gui, app=app)
     try:
         build_app_strategy(app, args)
