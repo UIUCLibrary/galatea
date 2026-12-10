@@ -30,9 +30,9 @@ ApplicationWindow {
         Menu {
             title: qsTr("&File")
 
-            Action {
-                text: qsTr("&New...")
-            }
+            // Action {
+            //     text: qsTr("&New...")
+            // }
             MenuSeparator {
             }
             Action {
