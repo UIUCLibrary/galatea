@@ -164,6 +164,11 @@ class Backend(QtCore.QObject):
     export_model_data_strategy: ExportModelDataProtocol = models.export_data
     get_dialect_strategy: GetTSVDialectProtocol = get_tsv_dialect
 
+    @QtCore.Slot(QtCore.QUrl, result=str)
+    def create_window_title(self, file_path: QtCore.QUrl) -> str:
+        """Create a window title for the given file path."""
+        return f"Metadata Editor: {file_path.fileName()}"
+
     @QtCore.Slot(QtCore.QUrl, "QVariant", "QVariant", result=bool)
     def load_model_from_file(
         self,
