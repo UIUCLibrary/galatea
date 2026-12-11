@@ -30,9 +30,9 @@ ApplicationWindow {
         Menu {
             title: qsTr("&File")
 
-            Action {
-                text: qsTr("&New...")
-            }
+            // Action {
+            //     text: qsTr("&New...")
+            // }
             MenuSeparator {
             }
             Action {
@@ -176,7 +176,7 @@ ApplicationWindow {
                 stateItem.state = 'loading';
                 mainScreen.dialect = dialect;
                 if (Script.onOpenFile(fileName, mainScreen.dialect, model)) {
-                    root.windowTitle = "Metadata Editor: " + fileName;
+                    root.windowTitle = backend.create_window_title(fileName);
                     mainScreen.fileName = fileName;
                 }
                 inspector.reloadFile();

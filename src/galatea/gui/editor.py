@@ -127,7 +127,7 @@ def handle_python_exception_gui(
     traceback.print_exception(exc_type, exc_value, exc_traceback)
     tb_str = "".join(traceback.format_exception(exc_value))
     open_error_dialog_box_strategy(
-        app, tb_str, terminate_with_failure_strategy=lambda _: None
+        app, tb_str, terminate_with_failure_strategy=lambda: None
     )
     app.exit(1)
     exit_command(1)
@@ -151,7 +151,7 @@ def main(
     except PackageNotFoundError as e:
         print(e)
         print("Compiled Qt Version: Unknown")
-    app = app or QtGui.QGuiApplication()
+    app = app or QtGui.QGuiApplication(["Galatea"])
     sys.excepthook = functools.partial(handle_python_exception_gui, app=app)
     try:
         build_app_strategy(app, args)
