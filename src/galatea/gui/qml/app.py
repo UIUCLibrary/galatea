@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import functools
 import importlib.resources
+import os
 import sys
-from typing import Optional, Callable, TYPE_CHECKING, List
+from typing import Optional, Callable, TYPE_CHECKING, List, Set
 
 from PySide6 import QtGui, QtQml, QtCore
 from galatea.gui.qml import error_handling as qml_exceptions
@@ -45,6 +46,25 @@ def set_app_icon(app: QtGui.QGuiApplication, icon: str):
     app.setWindowIcon(QtGui.QIcon(str(icon)))
 
 
+def setup_qml_import_path(
+    engine: QtQml.QQmlEngine, possible_locations: Optional[Set[str]] = None
+) -> None:
+    """Set up the QML import path for the engine to run Galatea."""
+    possible_locations: Set[str] = possible_locations or {
+        str(importlib.resources.files("galatea.gui.qml")),
+        os.path.join(os.getcwd(), "qml"),
+        os.path.join(os.getcwd(), "..", "qml"),
+        os.path.join(QtCore.QCoreApplication.applicationDirPath(), "qml"),
+    }
+    for location in possible_locations:
+        if os.path.exists(location):
+            print(f"Adding qml import path {location}")
+            engine.addImportPath(location)
+            assert os.path.normpath(location) in {
+                os.path.normpath(p) for p in engine.importPathList()
+            }
+
+
 class TableAppBuilder:
     """Table Application configuration builder."""
 
@@ -54,6 +74,7 @@ class TableAppBuilder:
         window_title="Metadata Editor with Python backend",
     )
     set_app_icon_strategy = set_app_icon
+    setup_qml_import_path_strategy = setup_qml_import_path
 
     def __init__(self, app: QtGui.QGuiApplication, **kwargs) -> None:
         """Initialize the TableAppBuilder."""
@@ -78,12 +99,15 @@ class TableAppBuilder:
         """Add a task to be executed after the QML engine is initialized."""
         self.post_tasks.append(task)
 
-    def set_up_engine(self):
+    def set_up_engine(self) -> None:
         """Set up the QML engine with the backend."""
         if not self.engine:
             raise RuntimeError("Engine not initialized")
 
         self.engine.quit.connect(self.app.quit)
+
+        TableAppBuilder.setup_qml_import_path_strategy(self.engine)
+
         if not self.backend:
             raise RuntimeError("Backend not initialized")
 
