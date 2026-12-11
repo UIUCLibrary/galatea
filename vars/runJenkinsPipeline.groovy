@@ -399,29 +399,6 @@ def testToxLinux(toxEnv){
     }
 }
 
-def getToxEnvs(){
-    node('docker && windows'){
-        docker.image('python').inside("--mount type=volume,source=uv_python_cache_dir,target=${env.UV_PYTHON_CACHE_DIR}"){
-            try{
-                checkout scm
-                bat(script: 'python -m venv venv && venv\\Scripts\\pip install --disable-pip-version-check uv')
-                return bat(
-                    label: 'Get tox environments',
-                    script: '@.\\venv\\Scripts\\uv run --quiet --only-group=tox tox list -d --no-desc',
-                    returnStdout: true,
-                ).trim().split('\r\n')
-            } finally{
-                cleanWs(
-                    patterns: [
-                        [pattern: 'venv/', type: 'INCLUDE'],
-                        [pattern: '.tox', type: 'INCLUDE'],
-                        [pattern: '**/__pycache__/', type: 'INCLUDE'],
-                    ]
-                )
-            }
-        }
-    }
-}
 
 def get_version(){
     node(){
