@@ -8,7 +8,7 @@ from typing import (
     Callable,
     List,
     Set,
-    Mapping,
+    cast,
 )
 
 from PySide6 import QtCore
@@ -44,7 +44,7 @@ class TableModelProcessor(QObject):
     def __init__(self, *args, **kwargs) -> None:
         """Initialize processor."""
         super().__init__(*args, **kwargs)
-        self._actions: Set[process_actions.ProcessingAction] = set()
+        self._actions: Set[ProcessingAction] = set()
         self._states: Dict[str, AbsTableModelProcessorState] = {
             "idle": IdleProcessingState(self),
             "processing": ProcessingState(self),
@@ -54,11 +54,11 @@ class TableModelProcessor(QObject):
 
         self.destroyed.connect(self._state.clear_callbacks)
 
-        def on_finished():
+        def on_finished() -> None:
             if shiboken6.isValid(self) and shiboken6.isValid(self.finished):
                 self.finished.emit()
 
-        def on_succeeded():
+        def on_succeeded() -> None:
             if shiboken6.isValid(self) and shiboken6.isValid(self.success):
                 self.success.emit()
 
@@ -89,9 +89,7 @@ class TableModelProcessor(QObject):
     def processData(self, data: Dict[str, Any]) -> None:
         """Process data."""
         try:
-            action: process_actions.ProcessingAction | None = data.pop(
-                "action", None
-            )
+            action: ProcessingAction | None = data.pop("action", None)
             if action is None:
                 raise ValueError("missing 'action' parameter")
             if action not in self._actions:
@@ -103,7 +101,7 @@ class TableModelProcessor(QObject):
             self.errorOccurred.emit(str(e))
 
     def start_action(
-        self, action: process_actions.ProcessingAction, data: Dict[str, Any]
+        self, action: ProcessingAction, data: Dict[str, Any]
     ) -> None:
         """Start the action."""
         if self._model is None:
@@ -113,10 +111,6 @@ class TableModelProcessor(QObject):
         action.actionLogged.connect(self.actionLogged)
         action.reportGenerated.connect(self.set_report)
 
-        def on_destroyed(action_):
-            action_.success.disconnect(self.success)
-
-        action.destroyed.connect(lambda action_=action: on_destroyed)
         action.setParent(self)
         self._state.process_data(action, data)
 
@@ -126,9 +120,7 @@ class TableModelProcessor(QObject):
     def _set_model(self, model: TsvModel) -> None:
         self._model = model
 
-    def append_enabled_action(
-        self, value: process_actions.ProcessingAction
-    ) -> None:
+    def append_enabled_action(self, value: ProcessingAction) -> None:
         """Append an enabled action."""
         if value is None:
             raise ValueError("Cannot append None as an action")
@@ -142,19 +134,19 @@ class TableModelProcessor(QObject):
         """Clear all enabled actions."""
         self._actions.clear()
 
-    def _get_actions(self):
+    def _get_actions(self) -> Dict[str, ProcessingAction]:
         actions = {}
         for action in self._actions:
             actions[action.get_action_name()] = action
         return actions
 
-    def _get_state_name(self):
+    def _get_state_name(self) -> str:
         return self._state.state_name()
 
-    def _get_report(self):
+    def _get_report(self) -> str:
         return self._report
 
-    def set_report(self, value: str):
+    def set_report(self, value: str) -> None:
         """Set the report data."""
         self._report = value
         self.reportCreated.emit(value)
@@ -175,7 +167,7 @@ class TableModelProcessor(QObject):
 
 
 class BackgroundWorker(QtCore.QRunnable):
-    def __init__(self, action: process_actions.ProcessingAction, **kwargs):
+    def __init__(self, action: ProcessingAction, **kwargs) -> None:
         super().__init__()
         self._kwargs = kwargs
         self.action = action
@@ -186,14 +178,14 @@ class BackgroundWorker(QtCore.QRunnable):
     def add_finished_callback(self, callback: Callable[[], None]) -> None:
         self._on_finished_callbacks.append(callback)
 
-    def _notify_finished(self):
+    def _notify_finished(self) -> None:
         for callback in self._on_finished_callbacks:
             callback()
 
     def add_success_callback(self, callback: Callable[[], None]) -> None:
         self._on_success_callbacks.append(callback)
 
-    def _notify_success(self):
+    def _notify_success(self) -> None:
         for callback in self._on_success_callbacks:
             callback()
 
@@ -238,13 +230,13 @@ class AbsTableModelProcessorState(abc.ABC):
         cls.success_callbacks.append(callback)
 
     @classmethod
-    def clear_callbacks(cls):
+    def clear_callbacks(cls) -> None:
         cls.finished_callbacks.clear()
         cls.success_callbacks.clear()
         cls.failure_callbacks.clear()
 
     @classmethod
-    def notify_success(cls):
+    def notify_success(cls) -> None:
         for callback in cls.success_callbacks:
             callback()
 
@@ -253,7 +245,7 @@ class AbsTableModelProcessorState(abc.ABC):
         cls.finished_callbacks.append(callback)
 
     @classmethod
-    def notify_finished(cls):
+    def notify_finished(cls) -> None:
         for callback in cls.finished_callbacks:
             callback()
 
@@ -267,7 +259,7 @@ class AbsTableModelProcessorState(abc.ABC):
 
     @abc.abstractmethod
     def process_data(
-        self, action: process_actions.ProcessingAction, data: Dict[str, Any]
+        self, action: ProcessingAction, data: Dict[str, Any]
     ) -> None:
         pass
 
@@ -281,7 +273,7 @@ class IdleProcessingState(AbsTableModelProcessorState):
         return "idle"
 
     def process_data(
-        self, action: process_actions.ProcessingAction, data: Dict[str, Any]
+        self, action: ProcessingAction, data: Dict[str, Any]
     ) -> None:
         worker = BackgroundWorker(
             action,
@@ -291,9 +283,9 @@ class IdleProcessingState(AbsTableModelProcessorState):
         self.parent.set_state("processing")
         worker.add_finished_callback(lambda: self.parent.set_state("idle"))
 
-        def get_report():
+        def get_report() -> None:
             if report := self.parent.report:
-                self.parent.set_report(report)
+                self.parent.set_report(cast(str, report))
 
         worker.add_finished_callback(get_report)
         worker.add_finished_callback(self.notify_finished)
@@ -308,7 +300,7 @@ class ProcessingState(AbsTableModelProcessorState):
         return "processing"
 
     def process_data(
-        self, action: process_actions.ProcessingAction, data: Dict[str, Any]
+        self, action: ProcessingAction, data: Dict[str, Any]
     ) -> None:
         print("Already running")
 
@@ -319,30 +311,29 @@ class GalateaActionsManager(QObject):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self._actions: Mapping[str, ProcessingAction] = {}
+        self._actions: Dict[str, ProcessingAction] = {}
 
     @Slot(str, result="QVariant")
-    def getActionByName(self, action_name):
+    def getActionByName(self, action_name: str) -> ProcessingAction | None:
         return self._actions.get(action_name)
 
-    @Slot(process_actions.ProcessingAction, QObject, result="QVariantList")
-    def getActionSettings(self, action, model: TsvModel):
-        action.model = model
+    @Slot(ProcessingAction, QObject, result="QVariantList")
+    def getActionSettings(
+        self, action: ProcessingAction, model: TsvModel
+    ) -> List[process_actions.ActionSettingsSerialized]:
+        action.model = cast(QtCore.Property, model)
         return action.get_action_settings()
 
-    def _clear_actions(self):
+    def _clear_actions(self) -> None:
         before_size = len(self._actions)
         if before_size > 0:
             self._actions.clear()
             self.actionsChanged.emit()
 
-    def get_size(self):
+    def get_size(self) -> int:
         return len(self._actions)
 
-    def _count_actions(self):
-        return len(self._actions)
-
-    def append_action(self, action):
+    def append_action(self, action: ProcessingAction) -> None:
         action_name = action.get_action_name()
         if not action_name:
             raise ValueError("action must have a name")
@@ -350,13 +341,10 @@ class GalateaActionsManager(QObject):
         action.setParent(self)
         self.actionsChanged.emit()
 
-    def _get_actions(self):
+    def _get_actions(self) -> List[ProcessingAction]:
         return list(self._actions.values())
 
-    def _set_actions(self, actions):
-        self._actions = actions
-
-    def _at(self, index):
+    def _at(self, index: int) -> ProcessingAction:
         return [self._actions[action] for action in sorted(self._actions)][
             index
         ]
@@ -365,7 +353,7 @@ class GalateaActionsManager(QObject):
         ProcessingAction,
         append=append_action,
         at=_at,
-        count=_count_actions,
+        count=get_size,
         clear=_clear_actions,
         notify=actionsChanged,
     )

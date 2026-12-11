@@ -8,7 +8,7 @@ __all__ = []
 
 import traceback
 
-from typing import Callable, List
+from typing import Callable, List, Optional
 
 GUI_FRONTENDS = ["speedwagon", "table"]
 
@@ -22,7 +22,10 @@ def get_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def run_speedwagon_frontend(args=None, main_func=None) -> int:
+def run_speedwagon_frontend(
+    args: Optional[List[str]] = None,
+    main_func: Optional[Callable[[List[str]], int]] = None,
+) -> int:
     if main_func is None:
         from galatea.gui.bootstrap_speedwagon import run_speedwagon  # noqa: PLC0415
 
@@ -31,7 +34,10 @@ def run_speedwagon_frontend(args=None, main_func=None) -> int:
     return main_func(args if args is not None else sys.argv)
 
 
-def run_table_frontend(argv=None, main_func=None) -> int:
+def run_table_frontend(
+    argv: Optional[List[str]] = None,
+    main_func: Optional[Callable[[List[str]], int]] = None,
+) -> int:
     if main_func is None:
         import galatea.gui.editor  # noqa: PLC0415
 
@@ -44,7 +50,7 @@ def get_frontend(frontend: str) -> Callable[[List[str]], int]:
     match frontend:
         case "speedwagon":
 
-            def speedwagon(argv):
+            def speedwagon(argv: List[str]) -> int:
                 # HACK: removes --frontend argument because bootstrapping
                 #   guis have their own argparse and they will be confused by
                 #   this argument.
@@ -56,7 +62,7 @@ def get_frontend(frontend: str) -> Callable[[List[str]], int]:
 
         case "table":
 
-            def table(argv):
+            def table(argv: List[str]) -> int:
                 return run_table_frontend(argv)
 
             return table
@@ -65,7 +71,11 @@ def get_frontend(frontend: str) -> Callable[[List[str]], int]:
             raise ValueError(f"Error: Unknown frontend '{frontend}'")
 
 
-def main(frontend_selector_strategy=get_frontend) -> int:
+def main(
+    frontend_selector_strategy: Callable[
+        [str], Callable[[List[str]], int]
+    ] = get_frontend,
+) -> int:
     """Run the Speedwagon based gui."""
     arg_parser = get_arg_parser()
     args, remaining = arg_parser.parse_known_args()

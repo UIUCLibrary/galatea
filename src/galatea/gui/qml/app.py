@@ -30,7 +30,7 @@ def configure_root_window_with_window_title(
     })
 
 
-def create_component(file: str, engine: QQmlEngine):
+def create_component(file: str, engine: QQmlEngine) -> QtQml.QQmlComponent:
     """Create a QML component from a file."""
     engine.addImportPath(str(importlib.resources.files("galatea.gui.qml")))
     component = QtQml.QQmlComponent(engine, QtCore.QUrl.fromLocalFile(file))
@@ -41,7 +41,7 @@ def create_component(file: str, engine: QQmlEngine):
     return component
 
 
-def set_app_icon(app: QtGui.QGuiApplication, icon: str):
+def set_app_icon(app: QtGui.QGuiApplication, icon: str) -> None:
     """Set application icon."""
     app.setWindowIcon(QtGui.QIcon(str(icon)))
 
@@ -69,7 +69,9 @@ class TableAppBuilder:
     """Table Application configuration builder."""
 
     create_component_strategy = create_component
-    configure_root_object_strategy = functools.partial(
+    configure_root_object_strategy: Callable[
+        [QQmlComponent], Optional[QtCore.QObject]
+    ] = functools.partial(
         configure_root_window_with_window_title,
         window_title="Metadata Editor with Python backend",
     )
@@ -95,7 +97,9 @@ class TableAppBuilder:
             raise RuntimeError("Icon not initialized")
         TableAppBuilder.set_app_icon_strategy(app, self.icon)
 
-    def add_post_creation_task(self, task: Callable[[QtCore.QObject], None]):
+    def add_post_creation_task(
+        self, task: Callable[[QtCore.QObject], None]
+    ) -> None:
         """Add a task to be executed after the QML engine is initialized."""
         self.post_tasks.append(task)
 
@@ -128,7 +132,9 @@ class TableAppBuilder:
             raise RuntimeError("Engine not initialized")
         return TableAppBuilder.create_component_strategy(file, self.engine)
 
-    def configure_root_object(self, component: QQmlComponent):
+    def configure_root_object(
+        self, component: QQmlComponent
+    ) -> Optional[QtCore.QObject]:
         """Configure the root object of the application."""
         return TableAppBuilder.configure_root_object_strategy(
             component,
