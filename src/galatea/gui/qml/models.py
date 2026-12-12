@@ -10,7 +10,18 @@ import logging
 import pathlib
 import sys
 import warnings
-from typing import List, Any, Optional, Dict, Tuple, TYPE_CHECKING, Callable
+from typing import (
+    List,
+    Any,
+    Optional,
+    Dict,
+    Tuple,
+    TYPE_CHECKING,
+    Callable,
+    TypeAlias,
+    Iterator,
+    cast,
+)
 
 from csv import Dialect
 
@@ -25,6 +36,7 @@ from PySide6.QtQml import QmlElement
 
 __all__ = ["TsvModel", "export_data", "load_tsv_model"]
 
+_Dialect: TypeAlias = str | Dialect | csv.Dialect | type[Dialect | csv.Dialect]
 logger = logging.getLogger(__name__)
 
 QML_IMPORT_NAME = "Galatea"
@@ -89,7 +101,7 @@ def export_data(
 
 def load_tsv_model(
     model: TsvModel, column_order: List[str], data: List[TableRow]
-):
+) -> None:
     """Load TSV data into the model."""
     while model.rowCount() > 0:
         model.removeRow(0)
@@ -133,7 +145,9 @@ def load_tsv_model(
     )
 
 
-def _iter_tsv(file_path, dialect):
+def _iter_tsv(
+    file_path: pathlib.Path, dialect: _Dialect
+) -> Iterator[Tuple[int, List[str]]]:
     with file_path.open("r", newline="", encoding="utf-8") as fp:
         csv_reader = csv.reader(fp, dialect=dialect or csv.excel_tab)
         for row_id, row in enumerate(csv_reader):
@@ -184,7 +198,7 @@ def compare_tsv_model_to_data_rows(
 @dataclasses.dataclass
 class PrivateTsvInspectorData:
     file: QtCore.QUrl = QtCore.QUrl()
-    dialect: Optional[csv.Dialect] = None
+    dialect: Optional[_Dialect] = None
     tsv_rows: List[List[str]] = dataclasses.field(default_factory=list)
 
 
@@ -193,11 +207,11 @@ class TsvInspectorState(abc.ABC):
         self,
         base: TsvInspector,
         private_data: Optional[PrivateTsvInspectorData] = None,
-    ):
+    ) -> None:
         self.base = base
         self.private_data = private_data or PrivateTsvInspectorData()
 
-    def reload_file(self):
+    def reload_file(self) -> None:
         """Reload current file.
 
         This defaults to a noop.
@@ -212,10 +226,10 @@ class TsvInspectorState(abc.ABC):
         """Set the file for the TSV inspector."""
 
     @abc.abstractmethod
-    def set_dialect(self, dialect) -> None:
+    def set_dialect(self, dialect: _Dialect) -> None:
         """Set the dialect for the TSV inspector."""
 
-    def get_dialect(self):
+    def get_dialect(self) -> Optional[_Dialect]:
         return self.private_data.dialect
 
     @abc.abstractmethod
@@ -263,39 +277,55 @@ class TsvInspector(QObject):
         return self._state_object
 
     @state_object.setter
-    def state_object(self, state_object: TsvInspectorState):
+    def state_object(self, state_object: TsvInspectorState) -> None:
         self._state_object = state_object
         self.stateChanged.emit(state_object.get_state_name())
 
     def get_current_state_name(self) -> str:
         return self._state_object.get_state_name()
 
-    def get_dialect(self):
+    def get_dialect(self) -> Optional[_Dialect]:
         return self._state_object.get_dialect()
 
-    def set_dialect(self, dialect):
+    def set_dialect(self, dialect: _Dialect) -> None:
         self._state_object.set_dialect(dialect)
 
     def get_file(self, strategy=None):
         return strategy(self) if strategy else self._state_object.get_file
 
-    def set_file(self, file_: QtCore.QUrl, strategy=None):
+    def set_file(
+        self,
+        file_: QtCore.QUrl,
+        strategy: Optional[Callable[[QtCore.QUrl], None]] = None,
+    ) -> None:
         (strategy or self._state_object.set_file)(file_)
 
     def value_is_different(
-        self, value: str, tsv_line: int, tsv_column: int, compare_strategy=None
+        self,
+        value: str,
+        tsv_line: int,
+        tsv_column: int,
+        compare_strategy: Optional[
+            Callable[[str, int, int], Optional[bool]]
+        ] = None,
     ) -> Optional[bool]:
         return (compare_strategy or self._state_object.value_is_different)(
             value, tsv_line, tsv_column
         )
 
     @Slot()
-    def reloadFile(self, strategy=None):
+    def reloadFile(
+        self, strategy: Optional[Callable[[], None]] = None
+    ) -> None:
         (strategy or self._state_object.reload_file)()
 
     @Slot("QVariant", result=bool)
     def dataIsDifferent(
-        self, value: TsvModel, compare_strategy=compare_tsv_model_to_data_rows
+        self,
+        value: TsvModel,
+        compare_strategy: Callable[
+            [TsvModel, List[List[str]]], bool
+        ] = compare_tsv_model_to_data_rows,
     ) -> bool:
         if (
             self._private_data.file is None
@@ -347,7 +377,12 @@ class TsvModel(QAbstractTableModel):
         """Return whether the model is empty."""
         return len(self.rows) == 0
 
-    def _set_data(self, index, value, role):
+    def _set_data(
+        self,
+        index: QtCore.QModelIndex | QtCore.QPersistentModelIndex,
+        value: Any,
+        role: int,
+    ) -> bool:
         data_element = self.rows[index.row()][
             self.columns_order[index.column()]
         ]
@@ -517,12 +552,12 @@ class TsvModel(QAbstractTableModel):
         """
         return len(self.rows)
 
-    def roleNames(self):
+    def roleNames(self) -> Dict[int, QtCore.QByteArray]:
         """Return the role names for the model."""
         roles = super().roleNames()
-        roles[self.SourceRole] = b"source"
-        roles[self.ObjectRole] = b"object"
-        roles[self.IsModifiedRole] = b"isModified"
+        roles[self.SourceRole] = cast(QtCore.QByteArray, b"source")
+        roles[self.ObjectRole] = cast(QtCore.QByteArray, b"object")
+        roles[self.IsModifiedRole] = cast(QtCore.QByteArray, b"isModified")
         return roles
 
     def insertRows(  # noqa: D102
@@ -600,7 +635,7 @@ class TsvInspectorLoadingState(TsvInspectorState):
     def set_file(self, file: QtCore.QUrl) -> None:
         logger.error("Unable to set file while loading")
 
-    def set_dialect(self, dialect) -> None:
+    def set_dialect(self, dialect: _Dialect) -> None:
         logger.error("Unable to set file while loading")
 
     def value_is_different(
@@ -703,7 +738,7 @@ class TsvInspectorLoadedState(TsvInspectorState):
     def get_state_name(self) -> str:
         return "Loaded"
 
-    def set_dialect(self, dialect) -> None:
+    def set_dialect(self, dialect: _Dialect) -> None:
         self.private_data.dialect = dialect
 
     def set_file(self, file: QtCore.QUrl) -> None:
@@ -712,7 +747,7 @@ class TsvInspectorLoadedState(TsvInspectorState):
                 file, self.private_data, self.base
             )
 
-    def reload_file(self):
+    def reload_file(self) -> None:
         TsvInspectorLoadedState.load_tsv_file_to_inspector_strategy(
             self.private_data.file, self.private_data, self.base
         )
@@ -731,10 +766,10 @@ class TsvInspectorEmptyState(TsvInspectorState):
     def get_state_name(self) -> str:
         return "Empty"
 
-    def set_dialect(self, dialect) -> None:
+    def set_dialect(self, dialect: _Dialect) -> None:
         self.private_data.dialect = dialect
 
-    def set_file(self, file: QtCore.QUrl):
+    def set_file(self, file: QtCore.QUrl) -> None:
         if file != self.private_data.file:
             TsvInspectorEmptyState.load_tsv_file_strategy(
                 file, self.private_data, self.base

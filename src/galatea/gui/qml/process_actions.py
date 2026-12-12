@@ -18,7 +18,7 @@ from typing import (
 
 import shiboken6
 from PySide6 import QtCore
-from PySide6.QtCore import QObject, Slot
+from PySide6.QtCore import QObject, Slot, Property
 from PySide6.QtQml import QmlElement, QJSValue
 import warnings
 
@@ -92,24 +92,22 @@ class ProcessingAction(QObject):
     def process_data(self) -> None:
         """Process model data."""
 
-    @QtCore.Property(cast(type, "QVariantList"), notify=actionSettingsChanged)
+    @Property("QVariantList", notify=actionSettingsChanged)
     def actionSettings(self) -> List[ActionSettingsSerialized]:
         return self.get_action_settings()
 
     def get_action_settings(self) -> List[ActionSettingsSerialized]:
         return []
 
-    model = QtCore.Property(
-        TsvModel, _get_model, set_model, notify=modelChanged
-    )
-    actionName = QtCore.Property(
+    model = Property(TsvModel, _get_model, set_model, notify=modelChanged)
+    actionName = Property(
         str,
         get_action_name,
         _set_action_name,
         notify=actionNameChanged,
         final=True,
     )
-    report = QtCore.Property(str, get_report)
+    report = Property(str, get_report)
 
 
 def use_header_data_to_get_headers(model: TsvModel) -> List[str]:
@@ -119,9 +117,7 @@ def use_header_data_to_get_headers(model: TsvModel) -> List[str]:
     ]
 
 
-def get_row_modifier(
-    action: ProcessingAction, **settings
-) -> clean_tsv.RowTransformer:
+def get_row_modifier(**settings) -> clean_tsv.RowTransformer:
     characters_to_remove = settings.get("charactersToRemove", "")
     transformer = clean_tsv.RowTransformer()
     if "fields" not in settings:
@@ -232,6 +228,10 @@ class CleanAction(ProcessingAction):
         },
     ]
 
+    @classmethod
+    def _get_row_modifier(cls, **settings) -> clean_tsv.RowTransformer:
+        return cls.get_row_modifier_strategy(**settings)
+
     def get_action_settings(self) -> List[ActionSettingsSerialized]:
         """Get the settings for this action."""
         starting: List[ActionSettingsSerialized] = [
@@ -279,7 +279,7 @@ class CleanAction(ProcessingAction):
         row: int,
         row_data: Mapping[str, str],
         modifier: clean_tsv.RowTransformer,
-    ):
+    ) -> Iterable[Tuple[QtCore.QModelIndex, str | None]]:
         """Modify and iterate over data for given action."""
         result = modifier.transform(cast(Dict[str, str | None], row_data))
         for k, updated_value in result.items():
@@ -297,16 +297,16 @@ class CleanAction(ProcessingAction):
     def _get_all_headers(cls, model: TsvModel) -> List[str]:
         return cls.get_tsv_headers_strategy(model)
 
-    def get_affected_columns(self):
+    def get_affected_columns(self) -> List[str]:
         """Get the affected columns."""
-        return self._get_all_headers(self.model)
+        return self._get_all_headers(self._model)
 
     def process_data(self) -> None:
         """Clean up model data."""
-        model = cast(TsvModel, self.model)
+        model = self._model
         total_rows = model.rowCount()
         rows_affected: Dict[int, List[str]] = defaultdict(list)
-        modifier = self.get_row_modifier_strategy(**self.settings)
+        modifier = self._get_row_modifier(**self.settings)
         headings = self.get_affected_columns()
         for row, row_data in self.iter_row(model):
             for index, updated_value in self.iter_new_row_data(
@@ -340,7 +340,7 @@ class CleanAction(ProcessingAction):
         self.submit_report(self._create_report(rows_affected))
 
     @classmethod
-    def _create_report(cls, rows_affected) -> str:
+    def _create_report(cls, rows_affected: Dict[int, List[str]]) -> str:
         return cls.report_strategy(rows_affected)
 
 
@@ -371,6 +371,4 @@ class JSProcessAction(ProcessingAction):
                 f"script failed to run. Reason: {self._action.toString()}"
             )
 
-    script = QtCore.Property(
-        QJSValue, _get_action, _set_action, notify=scriptChanged
-    )
+    script = Property(QJSValue, _get_action, _set_action, notify=scriptChanged)

@@ -70,6 +70,7 @@ class TestTableAppBuilder:
         monkeypatch.setattr(
             qml_app.TableAppBuilder, "create_component_strategy", Mock()
         )
+
         monkeypatch.setattr(
             qml_app.TableAppBuilder, "set_app_icon_strategy", Mock()
         )
@@ -82,8 +83,13 @@ class TestTableAppBuilder:
         with pytest.raises(RuntimeError):
             builder.set_up_engine()
 
-    def test_setup_engine_raises_when_backend_not_initialized(self, qtbot):
+    def test_setup_engine_raises_when_backend_not_initialized(
+        self, qtbot, monkeypatch
+    ):
         app = Mock(spec_set=QtGui.QGuiApplication)
+        monkeypatch.setattr(
+            qml_app.TableAppBuilder, "setup_qml_import_path_strategy", Mock()
+        )
         builder = qml_app.TableAppBuilder(app)
         builder.engine = Mock()
         with pytest.raises(RuntimeError):
@@ -101,8 +107,11 @@ class TestTableAppBuilder:
         with pytest.raises(RuntimeError):
             builder.create_component("some_entry_point")
 
-    def test_build_without_entry_point_raises(self, qtbot):
+    def test_build_without_entry_point_raises(self, qtbot, monkeypatch):
         app = Mock(spec_set=QtGui.QGuiApplication)
+        monkeypatch.setattr(
+            qml_app.TableAppBuilder, "setup_qml_import_path_strategy", Mock()
+        )
         builder = qml_app.TableAppBuilder(app, engine=Mock(), backend=Mock())
         with pytest.raises(ValueError):
             builder.build()
@@ -111,6 +120,9 @@ class TestTableAppBuilder:
         self, monkeypatch
     ):
         app = Mock(spec_set=QtGui.QGuiApplication)
+        monkeypatch.setattr(
+            qml_app.TableAppBuilder, "setup_qml_import_path_strategy", Mock()
+        )
         builder = qml_app.TableAppBuilder(
             app,
             engine=Mock(),
@@ -143,6 +155,9 @@ class TestTableAppBuilder:
             entry_point="some_entry_point",
             model=Mock(),
             icon=Mock(),
+        )
+        monkeypatch.setattr(
+            qml_app.TableAppBuilder, "setup_qml_import_path_strategy", Mock()
         )
         monkeypatch.setattr(
             qml_app.TableAppBuilder, "create_component_strategy", Mock()
