@@ -1,3 +1,4 @@
 module Galatea.Dialogs
 ConfigureClean ConfigureClean.qml
 ReportResultsDialog ReportResultsDialog.qml
+VerifyDiscardingChanges VerifyDiscardingChanges.qml

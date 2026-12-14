@@ -189,6 +189,7 @@ files = [
     'src/galatea/gui/qml/Galatea/Dialogs/qmldir',
     'src/galatea/gui/qml/Galatea/Dialogs/ConfigureClean.qml',
     'src/galatea/gui/qml/Galatea/Dialogs/ReportResultsDialog.qml',
+    'src/galatea/gui/qml/Galatea/Dialogs/VerifyDiscardingChanges.qml',
     'src/galatea/gui/qml/Galatea/Dialogs/SettingsDelegates/delegatefuncs.js',
     'src/galatea/gui/qml/Galatea/Dialogs/SettingsDelegates/qmldir',
 ]

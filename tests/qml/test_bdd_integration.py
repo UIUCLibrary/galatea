@@ -1,5 +1,6 @@
 import csv
 
+import pytest
 from pytest_bdd import scenario, given, when, then, parsers
 from PySide6 import QtCore, QtQml, QtTest
 from galatea.gui.qml import backend as qml_backend
@@ -13,14 +14,27 @@ def test_clean_tsv():
     pass
 
 
+@scenario(
+    "clean.feature",
+    "Clean a tsv file with duplicates values in content but open another file before saving",
+)
+def test_clean_tsv_open_without_saving():
+    pass
+
+
+@pytest.fixture
+def generated_test_files_path(tmp_path):
+    path = tmp_path / "generated_test_files"
+    path.mkdir()
+    return path
+
+
 @given(
-    "Tsv file with duplicate values",
+    parsers.parse("Tsv file with duplicate values named {filename}"),
     target_fixture="test_file_with_duplicates",
 )
-def tsv_with_duplicates(tmp_path):
-    sub_dir = tmp_path / "sub"
-    sub_dir.mkdir()
-    test_file = sub_dir / "source.tsv"
+def tsv_with_duplicates(generated_test_files_path, filename):
+    test_file = generated_test_files_path / filename
     test_file.write_text(
         """uuid	parentId	preservationMasterPathname	preservationMasterFilename	preservationMasterUUID	accessMasterPathname	accessMasterFilename	accessMasterUUID	variant	pageNumber	subpageNumber	published	contentdmAlias	contentdmPointer	IGNORE	Title	Alternative Title	Creator	Coverage-Spatial	Genre	Subject	Publisher	Date of Publication	Place of Publication	Scale	Language	Notes	Extent	Dimensions	Coordinates	rights:Rights	Rights Description	resourceType:Type	provider:Repository	Local Bib ID	Collection Title
 8104f370-b18b-013c-4bcb-02d0d7bfd6e4-5											FALSE			0	Taylorville, Christian County, Illinois, May 1931	Taylorville, Ill.	Sanborn Map Company.	Illinois||Taylorville||Illinois||Taylorville||Taylorville (Ill.)	Maps.||Maps.||Maps.||Fire insurance maps.	Fire insurance||Fire risk assessment	Sanborn Map Company,	c1931.	New York :	Scale [ca. 1:600]. 50 ft. to one inch		Also shows factories, commercial occupancy of buildings, property boundaries and house and block numbers.||Fire insurance map hand colored to show building construction, locations of windows and doors, elevators, and available water facilities.||Sheet 1 includes symbol key, index, and location and index maps.||Partial cadastral map.	28 maps : col. ;	on sheets 65 x 55 cm.	(W 89⁰17ʹ40ʺ/N 39⁰32ʹ56ʺ)					99162599612205899	
@@ -34,7 +48,6 @@ def tsv_with_duplicates(tmp_path):
         rows = list(reader)
     assert rows[0]["Genre"] == "Maps.||Maps.||Maps.||Fire insurance maps."
     return test_file
-    # raise NotImplementedError(u'STEP: Given Tsv file with duplicate values')
 
 
 @given(
@@ -69,6 +82,7 @@ def setup_application(qtbot):
     window = engine.rootObjects()[0]
     main_screen = window.findChild(QtCore.QObject, "mainScreen")
     yield main_screen
+
     report_dialog_window = QtQml.QQmlProperty.read(window, "notification")
     assert report_dialog_window
     if QtQml.QQmlProperty.read(report_dialog_window, "visible"):
@@ -81,7 +95,6 @@ def setup_application(qtbot):
         assert (
             QtQml.QQmlProperty.read(report_dialog_window, "visible") is False
         )
-    # raise NotImplementedError(u'STEP: And I have opened the application')
 
 
 @when("I open the clean dialog box")
@@ -166,11 +179,12 @@ def set_clean_options(main_screen, qtbot):
     )
 
 
-@given("I loaded the tsv file into the application")
-def load_tsv_file(main_screen, test_file_with_duplicates):
-    main_screen.openFile.emit(
-        QtCore.QUrl.fromLocalFile(str(test_file_with_duplicates))
-    )
+@when(parsers.parse("I load {filename} into the application"))
+def load_tsv_file(main_screen, qtbot, generated_test_files_path, filename):
+    file_to_load = generated_test_files_path / filename
+    assert file_to_load.exists()
+    with qtbot.wait_signal(main_screen.fileLoaded):
+        main_screen.openFile.emit(QtCore.QUrl.fromLocalFile(str(file_to_load)))
 
 
 @when("I click the ok button")
@@ -189,6 +203,21 @@ def click_clean_dialog_ok(qtbot, main_screen):
     assert modelProcessor
     with qtbot.wait_signal(modelProcessor.finished):
         button_box.accepted.emit()
+    report_dialog_window = QtQml.QQmlProperty.read(
+        main_screen.parent(), "notification"
+    )
+    #
+    assert report_dialog_window
+    if QtQml.QQmlProperty.read(report_dialog_window, "visible"):
+        button_box = report_dialog_window.findChild(
+            QtCore.QObject, "buttonBox"
+        )
+        assert button_box
+        with qtbot.wait_signal(report_dialog_window.visibleChanged):
+            report_dialog_window.close()
+        assert (
+            QtQml.QQmlProperty.read(report_dialog_window, "visible") is False
+        )
 
 
 @when(
@@ -201,10 +230,20 @@ def save_file(main_screen, output_directory, filename):
 
 
 @then(parsers.parse("{filename} file should contain the cleaned tsv data"))
-def step_impl(output_directory, filename):
+def tsv_file_was_cleaned(output_directory, filename):
     expected_file = output_directory / filename
     assert expected_file.exists()
     with open(str(expected_file), mode="r", encoding="utf-8") as file:
         reader = csv.DictReader(file, dialect="excel-tab")
         rows = list(reader)
     assert rows[0]["Genre"] == "Maps||Fire insurance maps"
+
+
+@then("trying to load another file triggers a confirmation dialog box")
+def loading_triggers_confirmation(main_screen, qtbot):
+
+    confirm_dialog = main_screen.findChild(
+        QtCore.QObject, "confirmDialogDialogBox"
+    )
+    with qtbot.waitSignal(confirm_dialog.visibleChanged):
+        main_screen.openFileRequested.emit()
