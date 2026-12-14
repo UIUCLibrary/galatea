@@ -1,17 +1,30 @@
-## v0.7.9.dev1 (2026-11-09)
-
-## v0.7.8 (2026-11-09)
+## v0.7.9 (2026-12-14)
 
 ### Feat
 
+- Ask user to confirm if opening file with unsaved changes
+- clean command has options
+- exit application on unhandled error
+- clean button
+- Added clean command to toolbar
 - fatal errors in table editor provide details
 - unsaved changes in table editor highlight the cell
 
 ### Fix
 
+- set up qml import paths properly
+- only show the file name in the window header
+- exit shows the Galatea in menu
+- menu item for unimplemented "New file" feature removed
+- fatal errors are passed to exit_with_fatal_error with the correct number of values
 - unable to select tsv file from the speedwagon frontend
 - stop printing out the debug message "compare" to the console
 - authorized-terms check validate tsv before running
+
+### Refactor
+
+- use pytest bdd for integration tests
+- simplified models
 
 ## v0.7.7 (2026-10-30)
 
