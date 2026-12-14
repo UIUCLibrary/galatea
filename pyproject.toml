@@ -45,6 +45,7 @@ galatea_workflows = 'galatea.speedwagon_plugin'
 test = [
     "pytest",
     "pyfakefs",
+    "pytest-bdd>9"
 ]
 test-gui = [
     {include-group = "test"},
