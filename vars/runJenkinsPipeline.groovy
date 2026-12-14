@@ -270,7 +270,7 @@ def testWindowsPackage(entry, params){
                                 """
                         }
                         def attempt = 0
-                        retry(2){
+                        retry(3){
                             attempt += 1
                             withEnv([(attempt == 1) ? 'UV_OFFLINE=1' : 'UV_OFFLINE=0']){
                                 bat(
@@ -288,19 +288,19 @@ def testWindowsPackage(entry, params){
 }
 
 def testPackage(entry, params){
-    if(entry.OS == 'windows'){
-        testWindowsPackage(entry, params)
-        return
+    switch(entry.OS){
+        case 'windows':
+            testWindowsPackage(entry, params)
+            break
+        case 'macos':
+            testMacOSPackage(entry, params)
+            break
+        case 'linux':
+            testLinuxPackage(entry, params)
+            break
+        default:
+            error "unknown os ${entry.OS}"
     }
-    if(entry.OS == 'macos'){
-        testMacOSPackage(entry, params)
-        return
-    }
-    if(entry.OS == 'linux'){
-        testLinuxPackage(entry, params)
-        return
-    }
-    error "unknown os ${entry.OS}"
 }
 
 
