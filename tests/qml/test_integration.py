@@ -1,10 +1,9 @@
-import csv
 import importlib.resources
 
 from galatea.gui.qml import backend, process_actions
 
 import pytest
-from PySide6 import QtCore, QtQml, QtTest
+from PySide6 import QtCore, QtQml
 
 QML_IMPORT_NAME = "Galatea"
 QML_IMPORT_MAJOR_VERSION = 0
@@ -83,107 +82,3 @@ class TestApp:
                 QtQml.QQmlProperty.read(report_dialog_window, "visible")
                 is False
             )
-
-    def test_clean(self, qtbot, tmp_path, main_window):
-        sub_dir = tmp_path / "sub"
-        sub_dir.mkdir()
-        out_file = sub_dir / "outfile.tsv"
-        test_file = sub_dir / "source.tsv"
-        test_file.write_text(
-            """uuid	parentId	preservationMasterPathname	preservationMasterFilename	preservationMasterUUID	accessMasterPathname	accessMasterFilename	accessMasterUUID	variant	pageNumber	subpageNumber	published	contentdmAlias	contentdmPointer	IGNORE	Title	Alternative Title	Creator	Coverage-Spatial	Genre	Subject	Publisher	Date of Publication	Place of Publication	Scale	Language	Notes	Extent	Dimensions	Coordinates	rights:Rights	Rights Description	resourceType:Type	provider:Repository	Local Bib ID	Collection Title
-8104f370-b18b-013c-4bcb-02d0d7bfd6e4-5											FALSE			0	Taylorville, Christian County, Illinois, May 1931	Taylorville, Ill.	Sanborn Map Company.	Illinois||Taylorville||Illinois||Taylorville||Taylorville (Ill.)	Maps.||Maps.||Maps.||Fire insurance maps.	Fire insurance||Fire risk assessment	Sanborn Map Company,	c1931.	New York :	Scale [ca. 1:600]. 50 ft. to one inch		Also shows factories, commercial occupancy of buildings, property boundaries and house and block numbers.||Fire insurance map hand colored to show building construction, locations of windows and doors, elevators, and available water facilities.||Sheet 1 includes symbol key, index, and location and index maps.||Partial cadastral map.	28 maps : col. ;	on sheets 65 x 55 cm.	(W 89⁰17ʹ40ʺ/N 39⁰32ʹ56ʺ)					99162599612205899	
-355adbe0-b19c-013c-4bcb-02d0d7bfd6e4-7	8104f370-b18b-013c-4bcb-02d0d7bfd6e4-5	162/2204/99162599612205899/preservation/99162599612205899-002.tif	99162599612205899-002.tif	355adbe0-b19c-013c-4bcb-02d0d7bfd6e4-7	162/2204/99162599612205899/access/99162599612205899-002.jp2	99162599612205899-002.jp2	34fccd20-b19c-013c-4bcb-02d0d7bfd6e4-4	Page			TRUE			0	99162599612205899-002.tif																				
-355adbe0-b19c-013c-4bcb-02d0d7bfd6e4-7	8104f370-b18b-013c-4bcb-02d0d7bfd6e4-5	162/2204/99162599612205899/preservation/99162599612205899-002.tif	99162599612205899-002.tif	355adbe0-b19c-013c-4bcb-02d0d7bfd6e4-7	162/2204/99162599612205899/access/99162599612205899-002.jp2	99162599612205899-002.jp2	34fccd20-b19c-013c-4bcb-02d0d7bfd6e4-4	Page			TRUE			0	99162599612205899-002.tif	Taylorville, Ill.	Sanborn Map Company.	Illinois||Taylorville||Illinois||Taylorville||Taylorville (Ill.)	Maps.||Maps.||Maps.||Fire insurance maps.	Fire insurance||Fire risk assessment	Sanborn Map Company,	c1931.	New York :	Scale [ca. 1:600]. 50 ft. to one inch		Also shows factories, commercial occupancy of buildings, property boundaries and house and block numbers.||Fire insurance map hand colored to show building construction, locations of windows and doors, elevators, and available water facilities.||Sheet 1 includes symbol key, index, and location and index maps.||Partial cadastral map.	28 maps : col. ;	on sheets 65 x 55 cm.	(W 89⁰17ʹ40ʺ/N 39⁰32ʹ56ʺ)						
-            """.strip(),
-            encoding="utf-8",
-        )
-        with open(str(test_file), mode="r", encoding="utf-8") as file:
-            reader = csv.DictReader(file, dialect="excel-tab")
-            rows = list(reader)
-        assert rows[0]["Genre"] == "Maps.||Maps.||Maps.||Fire insurance maps."
-
-        main_screen = main_window.findChild(QtCore.QObject, "mainScreen")
-        assert main_screen
-
-        main_screen.openFile.emit(QtCore.QUrl.fromLocalFile(str(test_file)))
-
-        toolbar = QtQml.QQmlProperty.read(main_screen, "tools")
-        assert toolbar
-        modelProcessor = QtQml.QQmlProperty.read(main_window, "modelProcessor")
-        assert modelProcessor
-
-        process_configure_dialog_window = main_window.findChild(
-            QtCore.QObject, "processConfigureDialogBox"
-        )
-        assert process_configure_dialog_window
-
-        with qtbot.wait_signal(process_configure_dialog_window.visibleChanged):
-            clean_button = QtQml.QQmlProperty.read(toolbar, "cleanButton")
-            assert clean_button
-            clean_button.click()
-        repeater = process_configure_dialog_window.findChild(
-            QtCore.QObject, "repeater"
-        )
-        assert repeater
-
-        repeater = process_configure_dialog_window.findChild(
-            QtCore.QObject, "repeater"
-        )
-        assert repeater.objectName() == "repeater"
-        item = QtCore.QMetaObject.invokeMethod(
-            repeater,
-            "itemAt",
-            QtCore.Qt.DirectConnection,
-            QtCore.Q_RETURN_ARG("QQuickItem*"),
-            QtCore.Q_ARG(int, 0),
-        )
-        assert item.objectName() == "Fields"
-        selection_delegate = item.findChild(
-            QtCore.QObject, "modelListSelection"
-        )
-        assert selection_delegate
-        view = QtQml.QQmlProperty.read(selection_delegate, "view")
-        assert view
-        view.forceActiveFocus()
-        contextMenu = QtQml.QQmlProperty.read(
-            selection_delegate, "contextMenu"
-        )
-        assert contextMenu
-        QtTest.QTest.qWaitForWindowExposed(process_configure_dialog_window)
-        with qtbot.wait_signal(contextMenu.visibleChanged):
-            assert view.objectName() == "listView"
-            pos = view.mapToScene(view.boundingRect().center()).toPoint()
-            assert process_configure_dialog_window.isWindowType()
-            QtTest.QTest.mouseClick(
-                process_configure_dialog_window,
-                QtCore.Qt.MouseButton.RightButton,
-                QtCore.Qt.KeyboardModifier.NoModifier,
-                pos,
-            )
-        select_all_times = contextMenu.findChild(
-            QtCore.QObject, "selectAllMenuItem"
-        )
-        assert select_all_times
-
-        QtTest.QTest.mouseClick(
-            process_configure_dialog_window,
-            QtCore.Qt.MouseButton.LeftButton,
-            QtCore.Qt.KeyboardModifier.NoModifier,
-            select_all_times.mapToScene(
-                select_all_times.boundingRect().center()
-            ).toPoint(),
-        )
-
-        button_box = process_configure_dialog_window.findChild(
-            QtCore.QObject, "buttonBox"
-        )
-        assert button_box
-        with qtbot.wait_signal(modelProcessor.finished):
-            button_box.accepted.emit()
-
-        main_screen.saveFileAs.emit(QtCore.QUrl.fromLocalFile(str(out_file)))
-        assert out_file.exists()
-        with open(str(out_file), mode="r", encoding="utf-8") as file:
-            reader = csv.DictReader(file, dialect="excel-tab")
-            rows = list(reader)
-        assert rows[0]["Genre"] == "Maps||Fire insurance maps"

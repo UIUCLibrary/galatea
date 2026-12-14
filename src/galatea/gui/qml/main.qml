@@ -14,11 +14,26 @@ ApplicationWindow {
     property alias mainScreen: mainScreen
     readonly property alias modelProcessor: modelProcessor
     readonly property alias notification: notification
+    property bool canClose: false
 
     function log(message) {
         statusBar.text = message;
     }
-
+    VerifyDiscardingChanges {
+        id: confirmDiscardDialog
+        onAccepted: {
+            root.canClose = true;
+            root.close();
+        }
+    }
+    onClosing: (close) => {
+        if (mainScreen.state === 'modified') {
+            if( !root.canClose){
+                close.accepted = false
+                confirmDiscardDialog.open();
+            }
+        }
+    }
     minimumWidth: 400
     minimumHeight: 200
     height: 480
@@ -178,6 +193,7 @@ ApplicationWindow {
                 if (Script.onOpenFile(fileName, mainScreen.dialect, model)) {
                     root.windowTitle = backend.create_window_title(fileName);
                     mainScreen.fileName = fileName;
+                    mainScreen.fileLoaded();
                 }
                 inspector.reloadFile();
             } finally {

@@ -14,6 +14,7 @@ MetadataEditorScreenForm {
 
     signal saveFileAs(url fileName)
     signal openFile(url fileName)
+    signal fileLoaded()
     signal processData(var processRequest)
 
     function handleSaveRequest() {
@@ -79,6 +80,17 @@ MetadataEditorScreenForm {
             form.saveFileAs(saveFileDialog.selectedFile);
         }
     }
+    VerifyDiscardingChanges {
+        id: confirmDiscardDialog
+        objectName: "confirmDialogDialogBox"
+        onAccepted: {
+            confirmDiscardDialog.close();
+            openFileDialog.open();
+        }
+        onRejected: {
+            confirmDiscardDialog.close();
+        }
+    }
     Window {
         id: processWindows
 
@@ -132,7 +144,11 @@ MetadataEditorScreenForm {
             form.openFile(form.fileName);
         }
         function onOpenFileRequested() {
-            openFileDialog.open();
+            if(form.state === "modified") {
+                confirmDiscardDialog.open();
+            } else {
+                openFileDialog.open();
+            }
         }
 
         target: form
