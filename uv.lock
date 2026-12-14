@@ -369,7 +369,7 @@ wheels = [
 
 [[package]]
 name = "galatea"
-version = "0.7.9"
+version = "0.7.10.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "argcomplete" },
