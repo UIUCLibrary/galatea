@@ -78,11 +78,11 @@ wheels = [
 
 [[package]]
 name = "certifi"
-version = "2026.10.19"
+version = "2026.11.20"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a6/bd/1436c50cc46699de0230fbaacc1d1de7bfec413176099949e9d5112e88f2/certifi-2026.10.19.tar.gz", hash = "sha256:035c1e85572b141bf1c3a3eff0e33a8eb74917522f2559075ff8d2fea780a1ae", size = 137598, upload-time = "2026-10-20T02:24:16.604Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/51/33/4cd27639502f010084bcef7a2036391dd637439901341ce1a530f36f6e51/certifi-2026.11.20.tar.gz", hash = "sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e", size = 128901, upload-time = "2026-11-20T23:37:49.522Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c4/51/29046e48f693c54e5b7412216d447a1d8362c9653148d98c02cdf65fa733/certifi-2026.10.19-py3-none-any.whl", hash = "sha256:42d35340cc5b9ba78e818ddbff0c5b1c2b779de448a340fd1b989f5fa8670e1b", size = 136464, upload-time = "2026-10-20T02:24:15.072Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl", hash = "sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f", size = 127913, upload-time = "2026-11-20T23:37:48.117Z" },
 ]
 
 [[package]]
@@ -1380,16 +1380,18 @@ wheels = [
 
 [[package]]
 name = "pysonar"
-version = "1.5.0.4793"
+version = "1.11.0.6012"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "certifi" },
     { name = "jproperties" },
     { name = "requests" },
     { name = "tomli" },
+    { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f1/36/563d1e96dc7105b33d65cba2cc25df3eeb838aabd87a6e821051cce07c37/pysonar-1.5.0.4793.tar.gz", hash = "sha256:52791bcb8b01efd7dc203a5428f2b1b48b19269bc2982582d6e4e5f127716ac3", size = 28328, upload-time = "2026-04-30T12:38:40.371Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/55/da/8acbea2b3f107583766774fbbef19db98a446f217edbb680087b6fffdd18/pysonar-1.11.0.6012.tar.gz", hash = "sha256:2633237fe1beb66b5754f26721e8166cc37783ebfe592f38ff92cd577c0a929e", size = 34340, upload-time = "2026-11-09T10:09:31.875Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c3/9b/33b693c772e662d47bbde5890b939690e0ba9a5dff252bcd6e6ceae8285d/pysonar-1.5.0.4793-py3-none-any.whl", hash = "sha256:c55113e592562a5eddab6090c437cc60dde73e4cc6fea74b1292d438c62865d6", size = 42470, upload-time = "2026-04-30T12:38:39.464Z" },
+    { url = "https://files.pythonhosted.org/packages/45/b1/ce8dc15d9905003a194311e0e95930a72951822b1d8c6baf5075b5a808c7/pysonar-1.11.0.6012-py3-none-any.whl", hash = "sha256:a19cd92fef850218efd921d17aae68223ce5fcb1fe5b8fc61658c3ffd567fc92", size = 51311, upload-time = "2026-11-09T10:09:30.939Z" },
 ]
 
 [[package]]
